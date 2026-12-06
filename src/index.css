@@ -1,1 +1,245 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-obsidian: #071310;
+    --bg-lounge: #0a1b16;
+    --felt-center: #0e5c41;
+    --felt-mid: #0a4430;
+    --felt-edge: #05261b;
+    --gold-bright: #f5d07a;
+    --gold-main: #e5b85c;
+    --gold-deep: #a87b2d;
+    --walnut-light: #4a2c1d;
+    --walnut-dark: #23120b;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-obsidian);
+    background-image:
+      radial-gradient(ellipse 80% 55% at 50% 0%, rgba(16, 78, 56, 0.34) 0%, rgba(7, 19, 16, 0) 70%),
+      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(180, 128, 42, 0.08) 0%, rgba(7, 19, 16, 0) 70%);
+    color: #f1f5f9;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+/* Luxury gold text gradient */
+.text-gold-gradient {
+  background: linear-gradient(135deg, #fff2c2 0%, #f5d07a 42%, #d49e3d 78%, #fae09b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Luxury casino felt table surface */
+.casino-walnut-rail {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 224, 155, 0.14), transparent 55%),
+    linear-gradient(160deg, #543221 0%, #311a10 38%, #1d0e08 75%, #3a2014 100%);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.72),
+    0 10px 28px rgba(0, 0, 0, 0.5),
+    inset 0 2px 3px rgba(255, 226, 168, 0.25),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.75);
+}
+
+.casino-felt-surface {
+  background:
+    radial-gradient(ellipse 68% 62% at 50% 46%, #11694b 0%, #0b4a34 48%, #073324 80%, #042218 100%);
+  box-shadow:
+    inset 0 0 65px rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(229, 184, 92, 0.35);
+  position: relative;
+}
+
+/* Subtle felt micro-grain overlay */
+.casino-felt-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+    radial-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 0);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+  opacity: 0.75;
+}
+
+/* Inner stitched champagne gold trim line */
+.casino-felt-inner-line {
+  border: 1.5px dashed rgba(245, 208, 122, 0.24);
+  box-shadow: inset 0 0 32px rgba(245, 208, 122, 0.05);
+}
+
+/* 3D Playing Card Flip */
+.card-scene {
+  perspective: 900px;
+}
+
+.card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-flipper.is-facedown {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Ornate navy & gold diamond lattice card back */
+.card-back-pattern {
+  background-color: #0e1c38;
+  background-image:
+    linear-gradient(135deg, rgba(229, 184, 92, 0.22) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(229, 184, 92, 0.22) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(229, 184, 92, 0.22) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(229, 184, 92, 0.22) 25%, #0b162d 25%);
+  background-position: 6px 0, 6px 0, 0 0, 0 0;
+  background-size: 12px 12px;
+  background-repeat: repeat;
+}
+
+/* Staggered card deal-in animation */
+@keyframes dealIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.76) rotate(-8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.02) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-deal-in {
+  animation: dealIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Electric amber/gold wildcard shimmer */
+@keyframes wildShimmer {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(251, 191, 36, 0.92),
+      0 0 14px rgba(245, 158, 11, 0.55),
+      0 6px 14px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2.5px rgba(254, 240, 138, 1),
+      0 0 22px rgba(251, 191, 36, 0.85),
+      0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.card-wild-glow {
+  animation: wildShimmer 2.1s ease-in-out infinite;
+}
+
+/* Winner ribbon pulse */
+@keyframes winnerGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(245, 208, 122, 0.55), 0 0 18px rgba(229, 184, 92, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgba(254, 240, 138, 0.85), 0 0 28px rgba(245, 208, 122, 0.45);
+  }
+}
+
+.winner-seat-glow {
+  animation: winnerGlow 2.4s ease-in-out infinite;
+}
+
+/* Tactile luxury golden range slider */
+input[type='range'].gold-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(229, 184, 92, 0.16), rgba(229, 184, 92, 0.28));
+  border: 1px solid rgba(229, 184, 92, 0.25);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].gold-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff4cf 0%, #f5d07a 45%, #c79130 100%);
+  border: 2px solid #2b1a07;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(245, 208, 122, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type='range'].gold-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.65),
+    0 0 0 4px rgba(245, 208, 122, 0.55);
+}
+
+input[type='range'].gold-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff4cf 0%, #f5d07a 45%, #c79130 100%);
+  border: 2px solid #2b1a07;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.55),
+    0 0 0 2px rgba(245, 208, 122, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Custom sleek dark scrollbar */
+.lounge-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.lounge-scroll::-webkit-scrollbar-track {
+  background: rgba(7, 19, 16, 0.4);
+  border-radius: 9999px;
+}
+
+.lounge-scroll::-webkit-scrollbar-thumb {
+  background: rgba(229, 184, 92, 0.25);
+  border-radius: 9999px;
+}
+
+.lounge-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 184, 92, 0.45);
+}

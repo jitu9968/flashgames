@@ -1,0 +1,557 @@
+import { Crown, Eye, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
+import { formatRank } from '../engine';
+import type { DealResult, PlayerState, Rank, WildSubstitution } from '../engine';
+import { PlayingCard } from './PlayingCard';
+import type { CardHighlightState, CardSize } from './PlayingCard';
+
+interface CardTableProps {
+  deal: DealResult;
+  dealCounter: number;
+  allRevealed: boolean;
+  onDealNewHand: () => void;
+  onTogglePlayerReveal: (playerId: string) => void;
+  onSwapCard: (playerId: string, cardId: string) => void;
+  onSelectDealerWildRank: (rank: Rank) => void;
+}
+
+interface SeatCoords {
+  x: number; // percentage 0..100
+  y: number; // percentage 0..100
+}
+
+const SEAT_LAYOUTS: Record<number, SeatCoords[]> = {
+  2: [
+    { x: 50, y: 87 },
+    { x: 50, y: 12 },
+  ],
+  3: [
+    { x: 50, y: 87 },
+    { x: 18, y: 23 },
+    { x: 82, y: 23 },
+  ],
+  4: [
+    { x: 50, y: 87 },
+    { x: 12, y: 49 },
+    { x: 50, y: 11 },
+    { x: 88, y: 49 },
+  ],
+  5: [
+    { x: 50, y: 88 },
+    { x: 12, y: 57 },
+    { x: 25, y: 13 },
+    { x: 75, y: 13 },
+    { x: 88, y: 57 },
+  ],
+  6: [
+    { x: 50, y: 88 },
+    { x: 12, y: 66 },
+    { x: 15, y: 22 },
+    { x: 50, y: 10 },
+    { x: 85, y: 22 },
+    { x: 88, y: 66 },
+  ],
+  7: [
+    { x: 50, y: 89 },
+    { x: 13, y: 71 },
+    { x: 11, y: 31 },
+    { x: 33, y: 10 },
+    { x: 67, y: 10 },
+    { x: 89, y: 31 },
+    { x: 87, y: 71 },
+  ],
+  8: [
+    { x: 50, y: 89 },
+    { x: 15, y: 78 },
+    { x: 9.5, y: 46 },
+    { x: 21, y: 13 },
+    { x: 50, y: 9 },
+    { x: 79, y: 13 },
+    { x: 90.5, y: 46 },
+    { x: 85, y: 78 },
+  ],
+};
+
+const ALL_RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+function getSeatCardSizing(
+  isHuman: boolean,
+  playerCount: number,
+  cardCount: number
+): { size: CardSize; overlapClass: string; fanSpreadDeg: number } {
+  if (isHuman) {
+    if (cardCount <= 3) return { size: 'lg', overlapClass: '-ml-2', fanSpreadDeg: 5 };
+    if (cardCount === 4) return { size: 'lg', overlapClass: '-ml-4', fanSpreadDeg: 4.5 };
+    if (cardCount === 5) return { size: 'md', overlapClass: '-ml-3.5', fanSpreadDeg: 3.5 };
+    return { size: 'sm', overlapClass: '-ml-3.5', fanSpreadDeg: 2.5 };
+  }
+
+  if (playerCount <= 4) {
+    if (cardCount <= 3) return { size: 'md', overlapClass: '-ml-3.5', fanSpreadDeg: 5 };
+    if (cardCount <= 5) return { size: 'sm', overlapClass: '-ml-4', fanSpreadDeg: 3.5 };
+    return { size: 'xs', overlapClass: '-ml-3.5', fanSpreadDeg: 2.5 };
+  }
+
+  if (playerCount <= 6) {
+    if (cardCount <= 4) return { size: 'sm', overlapClass: '-ml-4.5', fanSpreadDeg: 3.5 };
+    return { size: 'xs', overlapClass: '-ml-4', fanSpreadDeg: 2.5 };
+  }
+
+  // 7-8 players
+  if (cardCount <= 3) return { size: 'sm', overlapClass: '-ml-5', fanSpreadDeg: 3 };
+  return { size: 'xs', overlapClass: '-ml-4.5', fanSpreadDeg: 2 };
+}
+
+function getWinnerRibbonText(player: PlayerState, winnerCount: number): string {
+  if (player.winBadge) return player.winBadge;
+  if (winnerCount > 1) return 'TIE';
+  return 'WINNER';
+}
+
+interface PlayerSeatProps {
+  player: PlayerState;
+  deal: DealResult;
+  dealCounter: number;
+  allRevealed: boolean;
+  playerCount: number;
+  onToggleReveal: (playerId: string) => void;
+  onSwapCard: (playerId: string, cardId: string) => void;
+  compactMobile?: boolean;
+}
+
+function PlayerSeat({
+  player,
+  deal,
+  dealCounter,
+  allRevealed,
+  playerCount,
+  onToggleReveal,
+  onSwapCard,
+  compactMobile = false,
+}: PlayerSeatProps) {
+  const showWinnerCrown = allRevealed && player.isWinner;
+  const canSwapCards =
+    player.isHuman &&
+    deal.variation.supportsCardSwap &&
+    !player.swappedCardOnce &&
+    player.revealed &&
+    deal.remainingDeck.length > 0;
+
+  const totalPool = player.cards.length + deal.communityCards.length;
+  const shouldHighlightBest =
+    player.revealed &&
+    totalPool > 3 &&
+    player.evaluation.bestCardIds.length > 0 &&
+    player.evaluation.bestCardIds.length < totalPool;
+
+  const bestSet = new Set(player.evaluation.bestCardIds);
+  const wildMap = new Map<string, WildSubstitution>();
+  for (const ws of player.evaluation.wildSubstitutions) {
+    wildMap.set(ws.originalCardId, ws);
+  }
+
+  const sizing = compactMobile
+    ? {
+        size: (player.isHuman ? 'md' : player.cards.length >= 6 ? 'xs' : 'sm') as CardSize,
+        overlapClass: player.cards.length >= 5 ? '-ml-4' : '-ml-2.5',
+        fanSpreadDeg: 3,
+      }
+    : getSeatCardSizing(player.isHuman, playerCount, player.cards.length);
+
+  const ribbonText = getWinnerRibbonText(player, deal.winnerIds.length);
+  const midIdx = (player.cards.length - 1) / 2;
+  const hasWildcards = player.revealed && player.evaluation.wildSubstitutions.length > 0;
+
+  return (
+    <div
+      className={`flex flex-col items-center gap-1.5 select-none ${
+        compactMobile ? 'w-full rounded-xl bg-black/25 border border-emerald-400/15 p-3' : ''
+      }`}
+    >
+      {/* Swap prompt cue above Seat 0 in Discard & Draw */}
+      {canSwapCards && (
+        <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 shadow-sm animate-pulse">
+          <RefreshCw className="w-2.5 h-2.5" />
+          <span>Click any card to swap (1 left)</span>
+        </div>
+      )}
+
+      {/* Winner Crown & Ribbon */}
+      {showWinnerCrown && (
+        <div
+          className={`inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#f7d887] via-[#e5b85c] to-[#f7d887] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#1e1202] shadow-[0_2px_14px_rgba(245,208,122,0.7)] border border-amber-100/80 ${
+            hasWildcards ? 'mb-1.5' : ''
+          }`}
+        >
+          <Crown className="w-3 h-3 fill-[#1e1202]" />
+          <span>{ribbonText}</span>
+        </div>
+      )}
+
+      {/* Fanned Cards Row */}
+      <div
+        className={`flex items-end justify-center pb-1 ${
+          hasWildcards ? 'pt-3.5' : 'pt-2'
+        } ${!player.revealed ? 'cursor-pointer' : ''}`}
+        onClick={!player.revealed ? () => onToggleReveal(player.id) : undefined}
+      >
+        {player.cards.map((card, idx) => {
+          const wildSub = wildMap.get(card.id);
+          let highlightState: CardHighlightState = 'normal';
+          if (shouldHighlightBest) {
+            highlightState = bestSet.has(card.id) ? 'best' : 'dimmed';
+          }
+
+          const angle = (idx - midIdx) * sizing.fanSpreadDeg;
+          const arcY = Math.abs(idx - midIdx) * (player.cards.length >= 6 ? 1.5 : 2.5);
+          const cardSpacingClass =
+            idx === 0
+              ? ''
+              : hasWildcards && player.cards.length <= 3
+                ? 'ml-1'
+                : sizing.overlapClass;
+
+          return (
+            <div
+              key={`${dealCounter}-${card.id}`}
+              className={cardSpacingClass}
+              style={{
+                transform: `rotate(${angle}deg) translateY(${arcY}px)`,
+                zIndex: wildSub ? 25 + idx : highlightState === 'best' ? 15 + idx : idx + 1,
+              }}
+            >
+              <PlayingCard
+                card={card}
+                faceUp={player.revealed}
+                size={sizing.size}
+                wildSubstitution={wildSub}
+                highlightState={highlightState}
+                canSwap={canSwapCards}
+                animateDeal
+                dealDelayMs={player.seatIndex * 45 + idx * 38}
+                onClick={
+                  canSwapCards
+                    ? () => onSwapCard(player.id, card.id)
+                    : !player.revealed
+                      ? () => onToggleReveal(player.id)
+                      : deal.variation.startsBlind
+                        ? () => onToggleReveal(player.id)
+                        : undefined
+                }
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Player Nameplate & Hand Rank Badge */}
+      <button
+        type="button"
+        onClick={() => onToggleReveal(player.id)}
+        title={player.revealed ? 'Click to hide cards' : 'Click to peek at cards'}
+        className={`group flex flex-col items-center rounded-xl px-2.5 py-1.5 backdrop-blur-md transition-all cursor-pointer border ${
+          showWinnerCrown
+            ? 'bg-gradient-to-b from-amber-950/90 to-[#14291f]/95 border-amber-300/75 winner-seat-glow'
+            : player.isHuman
+              ? 'bg-[#091c15]/92 border-amber-400/45 shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:border-amber-300/70'
+              : 'bg-[#071611]/88 border-emerald-400/20 shadow-[0_6px_16px_rgba(0,0,0,0.4)] hover:border-amber-300/45'
+        }`}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm leading-none" aria-hidden="true">
+            {player.avatar}
+          </span>
+          <span
+            className={`text-xs font-bold tracking-tight whitespace-nowrap ${
+              showWinnerCrown
+                ? 'text-amber-200'
+                : player.isHuman
+                  ? 'text-amber-100'
+                  : 'text-slate-100'
+            }`}
+          >
+            {player.name}
+          </span>
+          {player.isHuman && (
+            <span className="rounded bg-amber-400/20 border border-amber-300/40 px-1 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-amber-200">
+              You
+            </span>
+          )}
+          {player.swappedCardOnce && (
+            <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1 text-[9px] font-semibold text-emerald-200">
+              Swapped
+            </span>
+          )}
+        </div>
+
+        {/* Hand Rank / Hidden Cue */}
+        {player.revealed ? (
+          <span
+            className={`mt-0.5 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap max-w-[175px] truncate ${
+              showWinnerCrown ? 'text-amber-300' : 'text-emerald-300/90'
+            }`}
+          >
+            {player.evaluation.shortLabel || player.evaluation.categoryLabel}
+          </span>
+        ) : (
+          <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-200/75 group-hover:text-amber-200">
+            <Eye className="w-2.5 h-2.5" />
+            <span>Click to Reveal</span>
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function CardTable({
+  deal,
+  dealCounter,
+  allRevealed,
+  onDealNewHand,
+  onTogglePlayerReveal,
+  onSwapCard,
+  onSelectDealerWildRank,
+}: CardTableProps) {
+  const playerCount = deal.players.length;
+  const seatCoords = SEAT_LAYOUTS[playerCount] ?? SEAT_LAYOUTS[4];
+
+  // Collect community card IDs used by "You" (if revealed) or the Winner(s) (if all revealed)
+  const humanPlayer = deal.players.find((p) => p.isHuman);
+  const humanBestIds = new Set(humanPlayer?.revealed ? humanPlayer.evaluation.bestCardIds : []);
+  const winnerBestIds = new Set<string>();
+  if (allRevealed) {
+    for (const p of deal.players) {
+      if (p.isWinner) {
+        for (const id of p.evaluation.bestCardIds) winnerBestIds.add(id);
+      }
+    }
+  }
+
+  const hasCenterExtras =
+    Boolean(deal.openJokerCard) ||
+    deal.communityCards.length > 0 ||
+    deal.variation.hasDealerWildRank;
+
+  const centerFeltContent = (
+    <div className="flex flex-col items-center justify-center gap-2.5 px-3 py-2">
+      {/* Subtle table emblem watermark when nothing else is in center */}
+      {!hasCenterExtras && (
+        <div className="text-center pointer-events-none select-none mb-0.5">
+          <div className="font-display text-[11px] sm:text-xs font-bold tracking-[0.28em] text-amber-300/30 uppercase">
+            Royal Flash Studio
+          </div>
+          <div className="text-[10px] font-medium tracking-widest text-emerald-100/30 uppercase mt-0.5">
+            {deal.variation.name}
+          </div>
+        </div>
+      )}
+
+      {/* Main Center Row: Deck Shoe + Open Joker / Community Cards */}
+      <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+        {/* Interactive Visual Deck Shoe */}
+        <button
+          type="button"
+          onClick={onDealNewHand}
+          title="Click deck to deal a fresh hand"
+          className="group relative flex flex-col items-center cursor-pointer focus-visible:outline-none"
+        >
+          <div className="relative w-[52px] h-[74px] transition-transform duration-200 group-hover:-translate-y-1 group-active:scale-95">
+            {/* 3D Stack layers */}
+            <div className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-lg bg-[#091429] border border-amber-400/30 shadow-md" />
+            <div className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-lg bg-[#0b1830] border border-amber-400/40 shadow-md" />
+            <div className="relative w-full h-full rounded-lg p-1 bg-[#fffdf7] border border-amber-300/75 shadow-[0_8px_18px_rgba(0,0,0,0.55)]">
+              <div className="w-full h-full rounded-[5px] card-back-pattern border border-amber-400/60 flex items-center justify-center">
+                <div className="w-6 h-6 rounded-full bg-[#091328]/90 border border-amber-300/80 flex items-center justify-center">
+                  <span className="text-amber-300 text-xs">♠</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <span className="mt-1.5 rounded-full bg-black/40 border border-amber-400/25 px-2 py-0.5 text-[9px] font-semibold text-amber-200/90 group-hover:border-amber-300/60 group-hover:text-amber-100 transition-colors">
+            Deal · {deal.remainingDeck.length} left
+          </span>
+        </button>
+
+        {/* Conditional Open Joker Spotlight */}
+        {deal.openJokerCard && (
+          <div className="flex flex-col items-center">
+            <div className="relative rounded-xl p-1 bg-gradient-to-b from-amber-400/25 to-amber-500/5 border border-amber-300/45 shadow-[0_0_24px_rgba(245,184,92,0.25)]">
+              <PlayingCard
+                key={`joker-${dealCounter}-${deal.openJokerCard.id}`}
+                card={deal.openJokerCard}
+                faceUp
+                size="md"
+                animateDeal
+                dealDelayMs={120}
+              />
+            </div>
+            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+              <Sparkles className="w-3 h-3 text-amber-300" />
+              <span>
+                Open Joker · All {formatRank(deal.openJokerCard.rank)}s are Wild!
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Conditional Community Cards */}
+        {deal.communityCards.length > 0 && (
+          <div className="flex flex-col items-center">
+            <div className="flex items-center justify-center gap-2 rounded-xl bg-black/25 border border-amber-400/25 px-3 py-2">
+              {deal.communityCards.map((card, idx) => {
+                const usedByWinner = winnerBestIds.has(card.id);
+                const usedByHuman = humanBestIds.has(card.id);
+                const highlighted = usedByWinner || usedByHuman;
+
+                return (
+                  <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
+                    <PlayingCard
+                      card={card}
+                      faceUp
+                      size="sm"
+                      highlightState={highlighted ? 'best' : 'normal'}
+                      animateDeal
+                      dealDelayMs={140 + idx * 70}
+                      title={
+                        usedByWinner && usedByHuman
+                          ? 'Shared card used in both Your hand and the Winning hand!'
+                          : usedByWinner
+                            ? 'Shared card used in the Winning hand'
+                            : usedByHuman
+                              ? 'Shared card used in Your best 3-card hand'
+                              : 'Shared community card'
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200/85">
+              Shared Center Cards
+              {humanBestIds.size > 0 || winnerBestIds.size > 0 ? ' · Gold = Used in Best Hand' : ''}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Conditional Maang Patta Wild Rank Picker */}
+      {deal.variation.hasDealerWildRank && (
+        <div className="mt-1 flex flex-col items-center gap-1.5 rounded-xl bg-black/40 border border-amber-400/30 px-3 py-2 backdrop-blur-sm max-w-full">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+            <Wand2 className="w-3 h-3 text-amber-300" />
+            <span>
+              Pick Wild Rank (All {deal.dealerWildRank ? formatRank(deal.dealerWildRank) : '?'}s are Wild)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            {ALL_RANKS.map((rank) => {
+              const active = deal.dealerWildRank === rank;
+              return (
+                <button
+                  key={rank}
+                  type="button"
+                  onClick={() => onSelectDealerWildRank(rank)}
+                  className={`min-w-[26px] h-[26px] px-1.5 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-[0_0_12px_rgba(245,208,122,0.75)] scale-105'
+                      : 'bg-emerald-950/85 border border-emerald-400/20 text-emerald-100/85 hover:border-amber-300/60 hover:text-amber-200'
+                  }`}
+                >
+                  {formatRank(rank)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="w-full">
+      {/* DESKTOP / TABLET OVAL CASINO TABLE (md+) */}
+      <div className="hidden md:block relative w-full min-h-[515px] lg:min-h-[530px] xl:min-h-[545px] select-none">
+        {/* Walnut Outer Rail + Emerald Felt Oval */}
+        <div className="absolute inset-x-6 inset-y-6 lg:inset-x-10 lg:inset-y-7 rounded-[210px] casino-walnut-rail p-3 lg:p-3.5">
+          {/* Champagne Gold Rim Accent */}
+          <div className="w-full h-full rounded-[206px] p-[2px] bg-gradient-to-b from-amber-200/45 via-amber-500/20 to-amber-200/35">
+            {/* Emerald Felt Surface */}
+            <div className="w-full h-full rounded-[204px] casino-felt-surface flex items-center justify-center p-7 lg:p-10">
+              {/* Inner Stitched Gold Betting Line */}
+              <div className="w-full h-full rounded-[176px] casino-felt-inner-line flex items-center justify-center">
+                {/* Center Felt Action Zone */}
+                <div className="relative z-20 max-w-[440px]">{centerFeltContent}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Elliptical Player Seats */}
+        {deal.players.map((player, idx) => {
+          const coord = seatCoords[idx] ?? { x: 50, y: 50 };
+          return (
+            <div
+              key={player.id}
+              style={{
+                left: `${coord.x}%`,
+                top: `${coord.y}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-30"
+            >
+              <PlayerSeat
+                player={player}
+                deal={deal}
+                dealCounter={dealCounter}
+                allRevealed={allRevealed}
+                playerCount={playerCount}
+                onToggleReveal={onTogglePlayerReveal}
+                onSwapCard={onSwapCard}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* MOBILE RESPONSIVE FELT TABLE (< md) */}
+      <div className="md:hidden rounded-3xl casino-walnut-rail p-2.5">
+        <div className="rounded-[20px] casino-felt-surface p-3.5 flex flex-col gap-4">
+          {/* Center Deck / Joker / Community / Maang Patta */}
+          <div className="rounded-2xl casino-felt-inner-line py-2">{centerFeltContent}</div>
+
+          {/* Seat 0 ("You") Featured */}
+          {humanPlayer && (
+            <PlayerSeat
+              player={humanPlayer}
+              deal={deal}
+              dealCounter={dealCounter}
+              allRevealed={allRevealed}
+              playerCount={playerCount}
+              onToggleReveal={onTogglePlayerReveal}
+              onSwapCard={onSwapCard}
+              compactMobile
+            />
+          )}
+
+          {/* Opponent Seats Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {deal.players
+              .filter((p) => !p.isHuman)
+              .map((player) => (
+                <PlayerSeat
+                  key={player.id}
+                  player={player}
+                  deal={deal}
+                  dealCounter={dealCounter}
+                  allRevealed={allRevealed}
+                  playerCount={playerCount}
+                  onToggleReveal={onTogglePlayerReveal}
+                  onSwapCard={onSwapCard}
+                  compactMobile
+                />
+              ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
