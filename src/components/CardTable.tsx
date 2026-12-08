@@ -350,8 +350,11 @@ export function CardTable({
       {/* Subtle table emblem watermark when nothing else is in center */}
       {!hasCenterExtras && (
         <div className="text-center pointer-events-none select-none mb-0.5">
-          <div className="font-display text-[11px] sm:text-xs font-bold tracking-[0.28em] text-amber-300/30 uppercase">
-            Royal Flash Studio
+          <div className="font-display text-[11px] sm:text-xs font-bold tracking-[0.22em] text-amber-300/30 uppercase">
+            Pattebaaz{' '}
+            <span className="tracking-normal normal-case" lang="hi">
+              | पत्तेबाज़
+            </span>
           </div>
           <div className="text-[10px] font-medium tracking-widest text-emerald-100/30 uppercase mt-0.5">
             {deal.variation.name}

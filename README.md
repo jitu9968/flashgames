@@ -1,4 +1,6 @@
-# Royal Flash Studio
+# Pattebaaz | पत्तेबाज़
+
+Live at **https://patta.web.app**
 
 An interactive **Teen Patti & Flash Card Game** studio featuring **134 distinct playable variations** across Beginner (20), Medium (54), and Complex (60) tiers — complete with a live casino table, visual card examples, wildcard solvers, interactive swaps, community boards, and instant showdown explanations.
 

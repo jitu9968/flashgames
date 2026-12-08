@@ -15,7 +15,7 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-obsidian);
     background-image:
       radial-gradient(ellipse 80% 55% at 50% 0%, rgba(16, 78, 56, 0.34) 0%, rgba(7, 19, 16, 0) 70%),
@@ -27,7 +27,7 @@
 }
 
 .font-display {
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Cinzel', 'Noto Sans Devanagari', Georgia, serif;
 }
 
 /* Luxury gold text gradient */

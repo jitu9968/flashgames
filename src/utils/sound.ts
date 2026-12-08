@@ -1,4 +1,4 @@
-// Lightweight Web Audio API sound synthesizer for Royal Flash Studio
+// Lightweight Web Audio API sound synthesizer for Pattebaaz | पत्तेबाज़
 // Zero external assets — crisp tactile card flicks, flips, swaps, and golden win chimes.
 
 let audioCtx: AudioContext | null = null;

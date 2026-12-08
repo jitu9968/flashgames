@@ -244,14 +244,20 @@ export default function App() {
             </button>
 
             <div className="flex items-center gap-2 shrink-0">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#fae09b] via-[#e5b85c] to-[#9b6c1e] flex items-center justify-center shadow-[0_0_16px_rgba(229,184,92,0.28)] shrink-0">
-                <Crown className="w-4.5 h-4.5 text-[#1c1002] fill-[#1c1002]/20" />
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-[#fae09b] via-[#e5b85c] to-[#9b6c1e] flex items-center justify-center shadow-[0_0_16px_rgba(229,184,92,0.28)] shrink-0">
+                <Crown className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#1c1002] fill-[#1c1002]/20" />
               </div>
-              <div className="hidden sm:block shrink-0">
-                <h1 className="font-display text-sm lg:text-base font-extrabold tracking-wide text-gold-gradient leading-none">
-                  Royal Flash Studio
+              <div className="shrink-0">
+                <h1 className="font-display text-xs sm:text-sm lg:text-base font-extrabold tracking-wide leading-snug flex items-center gap-1.5">
+                  <span className="text-gold-gradient">Pattebaaz</span>
+                  <span className="text-amber-400/50 font-normal" aria-hidden="true">
+                    |
+                  </span>
+                  <span className="text-gold-gradient tracking-normal py-0.5" lang="hi">
+                    पत्तेबाज़
+                  </span>
                 </h1>
-                <p className="text-[10px] text-emerald-200/60 leading-none mt-1">
+                <p className="hidden sm:block text-[10px] text-emerald-200/60 leading-none mt-0.5">
                   {VARIATIONS.length} Teen Patti &amp; Flash Games
                 </p>
               </div>
