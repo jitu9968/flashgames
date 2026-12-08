@@ -79,8 +79,9 @@ export function getDeckCapacityInfo(
   const safePlayers = Math.max(2, Math.min(8, Math.round(playerCount)));
   const safeCards = Math.max(2, Math.min(7, Math.round(cardsPerPlayer)));
   const extraCards = variation.communityCardCount + (variation.hasOpenJokerCard ? 1 : 0);
+  const swapReserve = variation.maxSwaps ?? (variation.supportsCardSwap ? 1 : 0);
   const neededCards = safePlayers * safeCards + extraCards;
-  const usesDoubleDeck = neededCards > 52;
+  const usesDoubleDeck = neededCards + swapReserve > 52;
 
   return {
     neededCards,
@@ -155,26 +156,78 @@ function buildWinnerExplanation(
   const runEval = runnerUp.evaluation;
   const beatTarget = `${possessive(runnerUp.name)} ${runEval.shortLabel}`;
 
-  if (variation.id === '999') {
+  const scoringMode =
+    variation.scoringMode ??
+    (variation.id === '999' || variation.id === '999-joker' ? '999' : 'standard');
+
+  if (scoringMode === '999') {
     const gap =
       topEval.number999Value != null
         ? (topEval.bestCardIds.length === 2 ? 99 : 999) - topEval.number999Value
         : null;
     const gapHint =
       gap === 0 ? ' (exact jackpot!)' : gap != null ? ` (only ${gap} away)` : '';
-    return `${winner.name} ${winVerb(winners)} 999 with ${topEval.shortLabel}${gapHint}, beating ${beatTarget}!`;
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}${gapHint}, beating ${beatTarget}!`;
+  }
+
+  if (scoringMode === '777') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — closest to 777 takes the pot!`;
+  }
+
+  if (scoringMode === '000') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — lowest 3-digit number wins!`;
+  }
+
+  if (scoringMode === '555') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — closest to 555 takes the pot!`;
+  }
+
+  if (scoringMode === 'blackjack-21') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget}!`;
+  }
+
+  if (scoringMode === '27-flash') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — closest to 27 without busting!`;
+  }
+
+  if (scoringMode === 'point-sum') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — ${variation.isLowball ? 'lowest point total wins!' : 'highest point total wins!'}`;
+  }
+
+  if (scoringMode === 'baccarat-9') {
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget}!`;
   }
 
   if (variation.isLowball) {
-    return `${winner.name} ${winVerb(winners)} Muflis (Lowball) with ${topEval.shortLabel}, beating ${beatTarget} — lowest hand takes the pot!`;
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — lowest hand takes the pot!`;
   }
 
   if (
-    variation.id === 'color-war' &&
+    variation.pureSeqBeatsTrail &&
+    topEval.category === 'pure-sequence' &&
+    runEval.category === 'trail'
+  ) {
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Pure Sequence outranks Trail under Three Card Poker rules!`;
+  }
+
+  if (
+    (variation.fixedTrumpSuit ||
+      variation.openJokerMode === 'hukam' ||
+      variation.openJokerMode === 'hukam-only' ||
+      variation.openJokerMode === 'hukam-neighbors' ||
+      variation.id === 'hukam') &&
+    topEval.categoryLabel !== runEval.categoryLabel &&
+    (topEval.categoryLabel === 'Hukam Pure Seq' || topEval.categoryLabel === 'Hukam Color')
+  ) {
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Hukam trump suit outranks ${runEval.categoryLabel}!`;
+  }
+
+  if (
+    (variation.colorBeatsSequence || variation.id === 'color-war') &&
     topEval.category === 'color' &&
     runEval.category === 'sequence'
   ) {
-    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — in Color War, Color outranks Sequence!`;
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Color outranks Sequence here!`;
   }
 
   if (topEval.category !== runEval.category) {
@@ -357,6 +410,7 @@ export function dealGame(config: GameConfig): DealResult {
       cards: hands[seatIndex],
       revealed: !variation.startsBlind,
       swappedCardOnce: false,
+      swapCount: 0,
     };
   });
 
@@ -376,16 +430,19 @@ export function dealGame(config: GameConfig): DealResult {
 }
 
 export function swapPlayerCard(deal: DealResult, playerId: string, cardId: string): DealResult {
-  if (!deal.variation.supportsCardSwap) return deal;
+  const maxSwaps = deal.variation.maxSwaps ?? (deal.variation.supportsCardSwap ? 1 : 0);
+  if (!deal.variation.supportsCardSwap || maxSwaps <= 0) return deal;
   if (deal.remainingDeck.length === 0) return deal;
 
   const targetPlayer = deal.players.find((p) => p.id === playerId);
-  if (!targetPlayer || targetPlayer.swappedCardOnce) return deal;
+  const currentSwaps = targetPlayer?.swapCount ?? (targetPlayer?.swappedCardOnce ? 1 : 0);
+  if (!targetPlayer || currentSwaps >= maxSwaps) return deal;
   if (!targetPlayer.cards.some((c) => c.id === cardId)) return deal;
 
   const [drawnCard, ...restDeck] = deal.remainingDeck;
 
   const updatedRawPlayers = deal.players.map((p) => {
+    const prevSwaps = p.swapCount ?? (p.swappedCardOnce ? 1 : 0);
     if (p.id !== playerId) {
       return {
         id: p.id,
@@ -396,9 +453,11 @@ export function swapPlayerCard(deal: DealResult, playerId: string, cardId: strin
         cards: p.cards,
         revealed: p.revealed,
         swappedCardOnce: p.swappedCardOnce,
+        swapCount: prevSwaps,
       };
     }
 
+    const nextSwaps = prevSwaps + 1;
     return {
       id: p.id,
       name: p.name,
@@ -408,6 +467,7 @@ export function swapPlayerCard(deal: DealResult, playerId: string, cardId: strin
       cards: p.cards.map((c) => (c.id === cardId ? drawnCard : c)),
       revealed: p.revealed,
       swappedCardOnce: true,
+      swapCount: nextSwaps,
     };
   });
 
@@ -441,6 +501,7 @@ export function setDealerWildRank(deal: DealResult, rank: Rank): DealResult {
     cards: p.cards,
     revealed: p.revealed,
     swappedCardOnce: p.swappedCardOnce,
+    swapCount: p.swapCount ?? (p.swappedCardOnce ? 1 : 0),
   }));
 
   return resolveDealEvaluation(

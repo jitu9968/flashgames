@@ -4,6 +4,7 @@ import {
   dealGame,
   evaluatePlayerHand,
   getDeckCapacityInfo,
+  getNeighborRanks,
   getVariationById,
   HAND_RANK_GUIDE,
   setAllRevealed,
@@ -57,17 +58,29 @@ describe('Variations & Hand Rank Guide Catalog', () => {
     'discard-draw',
     'seven-card-mega',
     'blind-showdown',
+    'aage-piche',
+    'hukam',
+    'joker-muflis',
+    'omaha-flash',
+    'texas-joker',
+    'double-draw-joker',
+    'middle-joker',
+    '999-joker',
   ];
 
-  it('defines all 24 distinct Flash variations with complete beginner-friendly metadata', () => {
-    expect(VARIATIONS).toHaveLength(24);
+  it('defines all 134 distinct Flash variations categorized strictly into Beginner (20), Medium (54), and Complex (60)', () => {
+    expect(VARIATIONS).toHaveLength(134);
     const ids = VARIATIONS.map((v) => v.id);
-    expect(new Set(ids).size).toBe(24);
+    expect(new Set(ids).size).toBe(134);
     for (const expectedId of EXPECTED_IDS) {
       expect(ids).toContain(expectedId);
     }
 
+    const counts = { Beginner: 0, Medium: 0, Complex: 0 };
+
     for (const v of VARIATIONS) {
+      expect(['Beginner', 'Medium', 'Complex']).toContain(v.difficulty);
+      counts[v.difficulty]++;
       expect(v.name.length).toBeGreaterThan(0);
       expect(v.tagline.length).toBeGreaterThan(10);
       expect(v.howToPlay).toHaveLength(3);
@@ -80,6 +93,10 @@ describe('Variations & Hand Rank Guide Catalog', () => {
       expect(v.defaultCardsPerPlayer).toBeGreaterThanOrEqual(2);
       expect(v.defaultCardsPerPlayer).toBeLessThanOrEqual(7);
     }
+
+    expect(counts.Beginner).toBe(20);
+    expect(counts.Medium).toBe(54);
+    expect(counts.Complex).toBe(60);
   });
 
   it('defines the 6-tier HAND_RANK_GUIDE in strict descending strength order', () => {
@@ -650,7 +667,596 @@ describe('Special Twist & Multi-Card Variations', () => {
   });
 });
 
-describe('Determinism, Double Deck & Full Slider Matrix (24 variations × 2..8 players × 2..7 cards)', () => {
+describe('Complex Variations (Aage-Piche, Hukam, Joker Muflis, Omaha, Texas Joker, Double Draw, Middle Joker, 999 Wild)', () => {
+  it('evaluates Aage-Piche Neighbor Wilds with Ace wraparound and normal center rank', () => {
+    expect(getNeighborRanks(8)).toEqual([7, 9]);
+    expect(getNeighborRanks(14)).toEqual([13, 2]);
+    expect(getNeighborRanks(2)).toEqual([14, 3]);
+
+    const aagePiche = getVariationById('aage-piche');
+
+    // Center 8♦ -> 7 and 9 are wild, 8 itself is NOT wild
+    const twoNeighbors = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(7, 'hearts'), makeCard(9, 'clubs')],
+      [],
+      { variation: aagePiche, openJokerCard: makeCard(8, 'diamonds') }
+    );
+    expect(twoNeighbors.category).toBe('trail');
+    expect(twoNeighbors.shortLabel).toContain('K-K-K');
+    expect(twoNeighbors.wildSubstitutions).toHaveLength(2);
+
+    const centerRankTrap = evaluatePlayerHand(
+      [makeCard(8, 'spades'), makeCard(11, 'hearts'), makeCard(4, 'clubs')],
+      [],
+      { variation: aagePiche, openJokerCard: makeCard(8, 'diamonds') }
+    );
+    expect(centerRankTrap.wildSubstitutions).toHaveLength(0);
+    expect(centerRankTrap.category).toBe('high-card');
+
+    // Wraparound: Center A♠ -> K and 2 are wild!
+    const aceWrap = evaluatePlayerHand(
+      [makeCard(13, 'hearts'), makeCard(2, 'clubs'), makeCard(10, 'diamonds')],
+      [],
+      { variation: aagePiche, openJokerCard: makeCard(14, 'spades') }
+    );
+    expect(aceWrap.category).toBe('trail');
+    expect(aceWrap.shortLabel).toContain('10-10-10');
+  });
+
+  it('evaluates Hukam Royal Trump Suit + Wild Rank hierarchy accurately', () => {
+    const hukam = getVariationById('hukam');
+    const hukamCard = makeCard(6, 'hearts'); // 6 is Wild, Hearts ♥ is Trump Suit
+
+    const trail2 = evaluatePlayerHand(
+      [makeCard(2, 'spades'), makeCard(2, 'clubs'), makeCard(2, 'diamonds')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    const hukamPure = evaluatePlayerHand(
+      [makeCard(4, 'hearts'), makeCard(3, 'hearts'), makeCard(2, 'hearts')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    const normalPure = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(13, 'spades'), makeCard(12, 'spades')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    const hukamColor = evaluatePlayerHand(
+      [makeCard(9, 'hearts'), makeCard(5, 'hearts'), makeCard(2, 'hearts')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    const topSeq = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(13, 'clubs'), makeCard(12, 'diamonds')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    const normalColor = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(13, 'spades'), makeCard(10, 'spades')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+
+    expect(trail2.score).toBeGreaterThan(hukamPure.score);
+    expect(hukamPure.score).toBeGreaterThan(normalPure.score);
+    expect(normalPure.score).toBeGreaterThan(hukamColor.score);
+    expect(hukamColor.score).toBeGreaterThan(topSeq.score);
+    expect(topSeq.score).toBeGreaterThan(normalColor.score);
+    expect(hukamColor.categoryLabel).toBe('Hukam Color');
+    expect(hukamPure.categoryLabel).toBe('Hukam Pure Seq');
+
+    // Wildcard (6♣) with 2 Hearts chooses A♥ for Hukam Color (outranks Pair & Sequence!)
+    const wildToHukamColor = evaluatePlayerHand(
+      [makeCard(12, 'hearts'), makeCard(8, 'hearts'), makeCard(6, 'clubs')],
+      [],
+      { variation: hukam, openJokerCard: hukamCard }
+    );
+    expect(wildToHukamColor.categoryLabel).toBe('Hukam Color');
+    expect(wildToHukamColor.wildSubstitutions[0].becomesRank).toBe(14);
+    expect(wildToHukamColor.wildSubstitutions[0].becomesSuit).toBe('hearts');
+  });
+
+  it('evaluates Joker Muflis solving wildcards in reverse for Lowball', () => {
+    const jokerMuflis = getVariationById('joker-muflis');
+    const ev = evaluatePlayerHand(
+      [makeCard(5, 'spades'), makeCard(2, 'hearts'), makeCard(11, 'diamonds')],
+      [],
+      { variation: jokerMuflis, openJokerCard: makeCard(11, 'clubs') }
+    );
+    expect(ev.category).toBe('high-card');
+    expect(ev.wildSubstitutions).toHaveLength(1);
+    expect(ev.wildSubstitutions[0].becomesRank).toBe(3);
+    expect(ev.shortLabel).toContain('5-3-2');
+  });
+
+  it('enforces strict 2 private + 1 board card in Omaha Flash', () => {
+    const omaha = getVariationById('omaha-flash');
+    // Board has 3 Spades (A♠-K♠-Q♠), but player only holds 1 Spade!
+    // In Omaha Flash, player CANNOT use 2 or 3 board spades -> cannot make Pure Seq or Color!
+    const playerCards = [
+      makeCard(10, 'spades'),
+      makeCard(9, 'hearts'),
+      makeCard(7, 'clubs'),
+      makeCard(4, 'diamonds'),
+    ];
+    const communityCards = [
+      makeCard(14, 'spades'),
+      makeCard(13, 'spades'),
+      makeCard(12, 'spades'),
+    ];
+    const ev = evaluatePlayerHand(playerCards, communityCards, { variation: omaha });
+    expect(ev.category).not.toBe('pure-sequence');
+    expect(ev.category).not.toBe('color');
+
+    const privateIds = new Set(playerCards.map((c) => c.id));
+    const commIds = new Set(communityCards.map((c) => c.id));
+    const usedPrivate = ev.bestCardIds.filter((id) => privateIds.has(id)).length;
+    const usedComm = ev.bestCardIds.filter((id) => commIds.has(id)).length;
+    expect(usedPrivate).toBe(2);
+    expect(usedComm).toBe(1);
+  });
+
+  it('allows shared community cards to become Wild in Texas Joker', () => {
+    const texasJoker = getVariationById('texas-joker');
+    const ev = evaluatePlayerHand(
+      [makeCard(14, 'diamonds'), makeCard(14, 'clubs')],
+      [makeCard(5, 'hearts'), makeCard(9, 'spades'), makeCard(3, 'clubs')],
+      { variation: texasJoker, openJokerCard: makeCard(5, 'diamonds') }
+    );
+    expect(ev.category).toBe('trail');
+    expect(ev.shortLabel).toContain('A-A-A');
+    expect(ev.wildSubstitutions).toHaveLength(1);
+    expect(ev.wildSubstitutions[0].originalCardId).toBe('hearts-5');
+  });
+
+  it('supports up to 2 swaps in Double Draw & Wild and stops on the 3rd swap', () => {
+    const deal = dealGame({
+      variationId: 'double-draw-joker',
+      playerCount: 4,
+      cardsPerPlayer: 4,
+      seed: 555,
+    });
+    const p0 = deal.players[0];
+    const after1 = swapPlayerCard(deal, p0.id, p0.cards[0].id);
+    expect(after1.players[0].swapCount).toBe(1);
+    expect(after1.players[0].swappedCardOnce).toBe(true);
+
+    const after2 = swapPlayerCard(after1, p0.id, after1.players[0].cards[1].id);
+    expect(after2.players[0].swapCount).toBe(2);
+    expect(after2.remainingDeck).toHaveLength(deal.remainingDeck.length - 2);
+
+    // 3rd swap should be ignored
+    const after3 = swapPlayerCard(after2, p0.id, after2.players[0].cards[2].id);
+    expect(after3).toBe(after2);
+  });
+
+  it('evaluates Middle Card Joker turning strictly 1 median card wild with optimal suit choice', () => {
+    const middle = getVariationById('middle-joker');
+
+    // [4♦, 9♣, A♥] -> 9♣ is middle card -> turns into A for Pair of Aces
+    const ev1 = evaluatePlayerHand(
+      [makeCard(14, 'hearts'), makeCard(9, 'clubs'), makeCard(4, 'diamonds')],
+      [],
+      { variation: middle }
+    );
+    expect(ev1.category).toBe('pair');
+    expect(ev1.wildSubstitutions).toHaveLength(1);
+    expect(ev1.wildSubstitutions[0].originalCardId).toBe('clubs-9');
+
+    // Tied median rank [7♠, 7♥, K♠]: strictly 1 card wild -> picks 7♥ so 7♠ + K♠ + A♠ = Spades Color!
+    const ev2 = evaluatePlayerHand(
+      [makeCard(7, 'spades'), makeCard(7, 'hearts'), makeCard(13, 'spades')],
+      [],
+      { variation: middle }
+    );
+    expect(ev2.category).toBe('color');
+    expect(ev2.wildSubstitutions).toHaveLength(1);
+    expect(ev2.wildSubstitutions[0].originalCardId).toBe('hearts-7');
+    expect(ev2.wildSubstitutions[0].becomesSuit).toBe('spades');
+  });
+
+  it('evaluates 999 Wild Blitz transforming Open Joker rank into wild digit 9', () => {
+    const var999Wild = getVariationById('999-joker');
+    const ev = evaluatePlayerHand(
+      [makeCard(12, 'spades'), makeCard(9, 'hearts'), makeCard(8, 'clubs')],
+      [],
+      { variation: var999Wild, openJokerCard: makeCard(12, 'diamonds') }
+    );
+    expect(ev.number999Value).toBe(998);
+    expect(ev.wildSubstitutions).toHaveLength(1);
+    expect(ev.wildSubstitutions[0].displayLabel).toBe('9');
+  });
+
+  it('evaluates new Medium & Complex mechanics: 360° Wrap, Skip-Step, Ace-Low, 21 Flash, Baccarat 9, 000, 555, Reverse Omaha, Double Kiss, Triple Draw', () => {
+    // 360° Wrap: K-A-2 beats K-Q-J
+    const wrap = getVariationById('wrap-flash');
+    const ka2 = evaluatePlayerHand(
+      [makeCard(13, 'hearts'), makeCard(14, 'hearts'), makeCard(2, 'hearts')],
+      [],
+      { variation: wrap }
+    );
+    const kqj = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(12, 'spades'), makeCard(11, 'spades')],
+      [],
+      { variation: wrap }
+    );
+    expect(ka2.category).toBe('pure-sequence');
+    expect(ka2.score).toBeGreaterThan(kqj.score);
+
+    // Skip-Step Run (Chaukdi): 10-8-6 suited is Pure Sequence
+    const skip = getVariationById('skip-sequence');
+    const skipPure = evaluatePlayerHand(
+      [makeCard(10, 'hearts'), makeCard(8, 'hearts'), makeCard(6, 'hearts')],
+      [],
+      { variation: skip }
+    );
+    expect(skipPure.category).toBe('pure-sequence');
+
+    // Ace-Low Flash: K-K-K > A-A-A, and Ace-Low Muflis: 4-2-A beats 5-3-2
+    const aceLow = getVariationById('ace-low-flash');
+    const trailK = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(13, 'hearts'), makeCard(13, 'clubs')],
+      [],
+      { variation: aceLow }
+    );
+    const trailA = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(14, 'hearts'), makeCard(14, 'clubs')],
+      [],
+      { variation: aceLow }
+    );
+    expect(trailK.score).toBeGreaterThan(trailA.score);
+
+    const aceLowMuflis = getVariationById('ace-low-muflis');
+    const hand42A = evaluatePlayerHand(
+      [makeCard(4, 'spades'), makeCard(2, 'hearts'), makeCard(14, 'clubs')],
+      [],
+      { variation: aceLowMuflis }
+    );
+    const hand532 = evaluatePlayerHand(
+      [makeCard(5, 'spades'), makeCard(3, 'hearts'), makeCard(2, 'clubs')],
+      [],
+      { variation: aceLowMuflis }
+    );
+    expect(hand42A.score).toBeGreaterThan(hand532.score);
+
+    // Baccarat 9: 7 + 8 + 4 = 19 -> 9 beats 10 + 5 + 3 = 8
+    const bacc = getVariationById('baccarat-9');
+    const nat9 = evaluatePlayerHand(
+      [makeCard(7, 'hearts'), makeCard(8, 'spades'), makeCard(4, 'clubs')],
+      [],
+      { variation: bacc }
+    );
+    const pts8 = evaluatePlayerHand(
+      [makeCard(10, 'hearts'), makeCard(5, 'spades'), makeCard(3, 'clubs')],
+      [],
+      { variation: bacc }
+    );
+    expect(nat9.shortLabel).toContain('NATURAL 9');
+    expect(nat9.score).toBeGreaterThan(pts8.score);
+
+    // Blackjack 21 + 21 Wild
+    const bj21 = getVariationById('blackjack-21');
+    const exact21 = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(13, 'hearts'), makeCard(10, 'diamonds')],
+      [],
+      { variation: bj21 }
+    );
+    const bust24 = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(12, 'hearts'), makeCard(4, 'diamonds')],
+      [],
+      { variation: bj21 }
+    );
+    expect(exact21.shortLabel).toContain('21');
+    expect(bust24.shortLabel).toContain('BUST');
+    expect(exact21.score).toBeGreaterThan(bust24.score);
+
+    const bjWild = getVariationById('blackjack-21-joker');
+    const wild21 = evaluatePlayerHand(
+      [makeCard(10, 'spades'), makeCard(6, 'hearts'), makeCard(3, 'clubs')],
+      [],
+      { variation: bjWild, openJokerCard: makeCard(3, 'diamonds') }
+    );
+    expect(wild21.shortLabel).toContain('21');
+    expect(wild21.wildSubstitutions[0].displayLabel).toBe('+5');
+
+    // 000 Zero Hunt & 555 Bulls-Eye
+    const zeroHunt = getVariationById('zero-hunt-000');
+    const hand001 = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(10, 'hearts'), makeCard(14, 'clubs')],
+      [],
+      { variation: zeroHunt }
+    );
+    const hand234 = evaluatePlayerHand(
+      [makeCard(2, 'spades'), makeCard(3, 'hearts'), makeCard(4, 'clubs')],
+      [],
+      { variation: zeroHunt }
+    );
+    expect(hand001.number999Value).toBe(1);
+    expect(hand001.score).toBeGreaterThan(hand234.score);
+
+    const bull555 = getVariationById('555-bullseye');
+    const hand561 = evaluatePlayerHand(
+      [makeCard(5, 'spades'), makeCard(6, 'hearts'), makeCard(14, 'clubs')],
+      [],
+      { variation: bull555 }
+    );
+    expect(hand561.number999Value).toBe(561);
+
+    // Reverse Omaha (1 private + 2 board)
+    const revOmaha = getVariationById('reverse-omaha');
+    const pCards = [makeCard(14, 'spades'), makeCard(14, 'hearts'), makeCard(14, 'diamonds')];
+    const bCards = [makeCard(9, 'clubs'), makeCard(5, 'diamonds'), makeCard(2, 'hearts')];
+    const evRev = evaluatePlayerHand(pCards, bCards, { variation: revOmaha });
+    // Even with pocket Trail of Aces, Reverse Omaha forces 1 private + 2 board!
+    expect(evRev.category).not.toBe('trail');
+    const pIds = new Set(pCards.map((c) => c.id));
+    expect(evRev.bestCardIds.filter((id) => pIds.has(id))).toHaveLength(1);
+
+    // Double Kiss Bliss (2 pairs in 6 cards -> 2 wilds -> Trail of Aces!)
+    const dblKiss = getVariationById('double-kiss-bliss');
+    const evDK = evaluatePlayerHand(
+      [
+        makeCard(14, 'spades'),
+        makeCard(9, 'hearts'),
+        makeCard(9, 'clubs'),
+        makeCard(4, 'spades'),
+        makeCard(4, 'diamonds'),
+        makeCard(2, 'hearts'),
+      ],
+      [],
+      { variation: dblKiss }
+    );
+    expect(evDK.category).toBe('trail');
+    expect(evDK.shortLabel).toContain('A-A-A');
+    expect(evDK.wildSubstitutions).toHaveLength(2);
+
+    // Triple Draw Sculptor supports 3 swaps and blocks 4th
+    let td = dealGame({ variationId: 'triple-draw-flash', playerCount: 4, cardsPerPlayer: 3, seed: 91 });
+    td = swapPlayerCard(td, 'player-0', td.players[0].cards[0].id);
+    td = swapPlayerCard(td, 'player-0', td.players[0].cards[1].id);
+    td = swapPlayerCard(td, 'player-0', td.players[0].cards[2].id);
+    expect(td.players[0].swapCount).toBe(3);
+    const td4 = swapPlayerCard(td, 'player-0', td.players[0].cards[0].id);
+    expect(td4).toBe(td);
+  });
+
+  it('evaluates all 50-expansion mechanics: Three Card Poker, Red/Black Color, Fixed Trump, Suit Wilds, Ladder Wilds, Odd Color Out, Touch & Wild, 2nd-Lowest, 777, 27 Sattais, Point Sum, Golf, and Wild Baccarat', () => {
+    // 1. Three Card Poker: Pure Sequence beats Trail of Aces, and 2 wilds build Pure Seq over Trail
+    const tcp = getVariationById('three-card-poker');
+    const pure987 = evaluatePlayerHand(
+      [makeCard(9, 'hearts'), makeCard(8, 'hearts'), makeCard(7, 'hearts')],
+      [],
+      { variation: tcp }
+    );
+    const trailAAA = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(14, 'hearts'), makeCard(14, 'clubs')],
+      [],
+      { variation: tcp }
+    );
+    expect(pure987.score).toBeGreaterThan(trailAAA.score);
+
+    const royalPokerDraw = getVariationById('poker-supremacy-swap');
+    const twoWildsPure = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(5, 'hearts'), makeCard(5, 'clubs')],
+      [],
+      { variation: royalPokerDraw, openJokerCard: makeCard(5, 'diamonds') }
+    );
+    expect(twoWildsPure.category).toBe('pure-sequence');
+    expect(twoWildsPure.shortLabel).toContain('A-K-Q');
+
+    // 2. Red & Black Flash: All-Red (♥/♦) counts as Color
+    const rb = getVariationById('red-black-flash');
+    const redColor = evaluatePlayerHand(
+      [makeCard(14, 'hearts'), makeCard(11, 'diamonds'), makeCard(6, 'hearts')],
+      [],
+      { variation: rb }
+    );
+    expect(redColor.category).toBe('color');
+    expect(redColor.categoryLabel).toBe('Red Color');
+
+    // 3. Spade Supremacy (fixedTrumpSuit) & Pure Hukam Trump (no wilds)
+    const spadeTrump = getVariationById('spade-trump');
+    const spadeColor = evaluatePlayerHand(
+      [makeCard(10, 'spades'), makeCard(6, 'spades'), makeCard(2, 'spades')],
+      [],
+      { variation: spadeTrump }
+    );
+    const mixedAKQ = evaluatePlayerHand(
+      [makeCard(14, 'hearts'), makeCard(13, 'diamonds'), makeCard(12, 'clubs')],
+      [],
+      { variation: spadeTrump }
+    );
+    expect(spadeColor.categoryLabel).toBe('Hukam Color');
+    expect(spadeColor.score).toBeGreaterThan(mixedAKQ.score);
+
+    const pureHukam = getVariationById('hukam-suit-only');
+    const noWildSameRank = evaluatePlayerHand(
+      [makeCard(7, 'clubs'), makeCard(9, 'diamonds'), makeCard(2, 'hearts')],
+      [],
+      { variation: pureHukam, openJokerCard: makeCard(7, 'spades') }
+    );
+    expect(noWildSameRank.wildSubstitutions).toHaveLength(0);
+
+    // 4. Suit Joker (Rang) & Fixed Wild Suit (All Spades Wild)
+    const rang = getVariationById('suit-joker');
+    const rangTrail = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(3, 'hearts'), makeCard(8, 'hearts')],
+      [],
+      { variation: rang, openJokerCard: makeCard(4, 'hearts') }
+    );
+    expect(rangTrail.category).toBe('trail');
+    expect(rangTrail.shortLabel).toContain('A-A-A');
+    expect(rangTrail.wildSubstitutions).toHaveLength(2);
+
+    const spadesWild = getVariationById('spades-wild');
+    const swTrail = evaluatePlayerHand(
+      [makeCard(12, 'hearts'), makeCard(5, 'spades'), makeCard(2, 'spades')],
+      [],
+      { variation: spadesWild }
+    );
+    expect(swTrail.category).toBe('trail');
+    expect(swTrail.shortLabel).toContain('Q-Q-Q');
+
+    // 5. Up-Ladder (0/+1) & Down-Ladder (0/-1)
+    const upLadder = getVariationById('up-ladder-joker');
+    const upEval = evaluatePlayerHand(
+      [makeCard(14, 'hearts'), makeCard(7, 'spades'), makeCard(8, 'diamonds')],
+      [],
+      { variation: upLadder, openJokerCard: makeCard(7, 'clubs') }
+    );
+    expect(upEval.category).toBe('trail');
+    expect(upEval.shortLabel).toContain('A-A-A');
+
+    const downLadder = getVariationById('down-ladder-joker');
+    const downWrap = evaluatePlayerHand(
+      [makeCard(13, 'hearts'), makeCard(2, 'spades'), makeCard(14, 'diamonds')],
+      [],
+      { variation: downLadder, openJokerCard: makeCard(2, 'clubs') }
+    );
+    expect(downWrap.category).toBe('trail');
+    expect(downWrap.shortLabel).toContain('K-K-K');
+
+    // 6. Odd Color Out (lone-color)
+    const oddColor = getVariationById('lone-color-wild');
+    const loneRedTrail = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(13, 'clubs'), makeCard(4, 'hearts')],
+      [],
+      { variation: oddColor }
+    );
+    expect(loneRedTrail.category).toBe('trail');
+    expect(loneRedTrail.wildSubstitutions).toHaveLength(1);
+    expect(loneRedTrail.wildSubstitutions[0].originalCardId).toBe('hearts-4');
+
+    const allBlackNoWild = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(13, 'clubs'), makeCard(4, 'spades')],
+      [],
+      { variation: oddColor }
+    );
+    expect(allBlackNoWild.category).toBe('pair');
+    expect(allBlackNoWild.wildSubstitutions).toHaveLength(0);
+
+    // 7. Touch & Wild (neighbor-kiss)
+    const touchWild = getVariationById('neighbor-kiss');
+    const touchPure = evaluatePlayerHand(
+      [
+        makeCard(10, 'spades'),
+        makeCard(9, 'spades'),
+        makeCard(8, 'diamonds'),
+        makeCard(3, 'clubs'),
+      ],
+      [],
+      { variation: touchWild }
+    );
+    expect(touchPure.category).toBe('pure-sequence');
+    expect(touchPure.wildSubstitutions).toHaveLength(1);
+
+    // 8. 2nd-Lowest Wild
+    const secondLow = getVariationById('second-lowest-joker');
+    const slTrail = evaluatePlayerHand(
+      [
+        makeCard(2, 'spades'),
+        makeCard(6, 'hearts'),
+        makeCard(14, 'diamonds'),
+        makeCard(14, 'clubs'),
+      ],
+      [],
+      { variation: secondLow }
+    );
+    expect(slTrail.category).toBe('trail');
+    expect(slTrail.wildSubstitutions[0].originalCardId).toBe('hearts-6');
+
+    // 9. Lucky 777 & 777 Wild Blitz
+    const lucky777 = getVariationById('lucky-777');
+    const hand781 = evaluatePlayerHand(
+      [makeCard(7, 'hearts'), makeCard(8, 'spades'), makeCard(14, 'diamonds')],
+      [],
+      { variation: lucky777 }
+    );
+    expect(hand781.number999Value).toBe(781);
+
+    const wild777 = getVariationById('lucky-777-wild');
+    const hand778 = evaluatePlayerHand(
+      [makeCard(11, 'spades'), makeCard(7, 'hearts'), makeCard(8, 'diamonds')],
+      [],
+      { variation: wild777, openJokerCard: makeCard(11, 'clubs') }
+    );
+    expect(hand778.number999Value).toBe(778);
+    expect(hand778.wildSubstitutions[0].displayLabel).toBe('7');
+
+    // 10. 27 Flash (Sattais)
+    const sattais = getVariationById('twenty-seven');
+    const exact27 = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(12, 'hearts'), makeCard(7, 'diamonds')],
+      [],
+      { variation: sattais }
+    );
+    const bust28 = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(12, 'hearts'), makeCard(8, 'diamonds')],
+      [],
+      { variation: sattais }
+    );
+    expect(exact27.shortLabel).toContain('27');
+    expect(bust28.shortLabel).toContain('BUST');
+    expect(exact27.score).toBeGreaterThan(bust28.score);
+
+    // 11. High Points & Golf Flash (Low Sum)
+    const highPts = getVariationById('high-points');
+    const pts39 = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(13, 'diamonds'), makeCard(12, 'clubs')],
+      [],
+      { variation: highPts }
+    );
+    const pts30 = evaluatePlayerHand(
+      [makeCard(10, 'spades'), makeCard(10, 'hearts'), makeCard(10, 'clubs')],
+      [],
+      { variation: highPts }
+    );
+    expect(pts39.shortLabel).toBe('39 pts');
+    expect(pts39.score).toBeGreaterThan(pts30.score);
+
+    const golf = getVariationById('golf-low-sum');
+    const golf4 = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(14, 'hearts'), makeCard(2, 'clubs')],
+      [],
+      { variation: golf }
+    );
+    const golf30 = evaluatePlayerHand(
+      [makeCard(13, 'spades'), makeCard(12, 'hearts'), makeCard(11, 'clubs')],
+      [],
+      { variation: golf }
+    );
+    expect(golf4.shortLabel).toBe('4 pts');
+    expect(golf4.score).toBeGreaterThan(golf30.score);
+
+    // 12. Baccarat 9 Wild
+    const baccWild = getVariationById('baccarat-9-wild');
+    const baccNat9 = evaluatePlayerHand(
+      [makeCard(14, 'spades'), makeCard(5, 'hearts'), makeCard(4, 'clubs')],
+      [],
+      { variation: baccWild, openJokerCard: makeCard(4, 'diamonds') }
+    );
+    expect(baccNat9.shortLabel).toContain('NATURAL 9');
+    expect(baccNat9.wildSubstitutions[0].displayLabel).toBe('+3');
+
+    // 13. Chaukdi Muflis: 5-3-2 beats 6-4-2 because 6-4-2 is a Skip-Step Sequence trap!
+    const chaukdiMuflis = getVariationById('skip-sequence-muflis');
+    const safe532 = evaluatePlayerHand(
+      [makeCard(5, 'spades'), makeCard(3, 'hearts'), makeCard(2, 'clubs')],
+      [],
+      { variation: chaukdiMuflis }
+    );
+    const trap642 = evaluatePlayerHand(
+      [makeCard(6, 'spades'), makeCard(4, 'hearts'), makeCard(2, 'clubs')],
+      [],
+      { variation: chaukdiMuflis }
+    );
+    expect(trap642.category).toBe('sequence');
+    expect(safe532.score).toBeGreaterThan(trap642.score);
+  });
+});
+
+describe('Determinism, Double Deck & Full Slider Matrix (134 variations × 2..8 players × 2..7 cards)', () => {
   it('produces identical deals for the same seed', () => {
     const a = dealGame({ variationId: 'ak47', playerCount: 6, cardsPerPlayer: 5, seed: 123456 });
     const b = dealGame({ variationId: 'ak47', playerCount: 6, cardsPerPlayer: 5, seed: 123456 });
@@ -679,7 +1285,7 @@ describe('Determinism, Double Deck & Full Slider Matrix (24 variations × 2..8 p
     expect(allCards.some((c) => c.id.startsWith('d2-'))).toBe(true);
   });
 
-  it('handles every combination of 24 variations × 2..8 players × 2..7 cards cleanly', () => {
+  it('handles every combination of 134 variations × 2..8 players × 2..7 cards cleanly', () => {
     for (const variation of VARIATIONS) {
       for (let playerCount = 2; playerCount <= 8; playerCount++) {
         for (let cardsPerPlayer = 2; cardsPerPlayer <= 7; cardsPerPlayer++) {

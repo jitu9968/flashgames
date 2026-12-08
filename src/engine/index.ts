@@ -9,7 +9,9 @@ export {
   rankName,
   rankPluralName,
   suitName,
+  getNeighborRanks,
   card999Digit,
+  cardBaccaratValue,
   evaluatePlayerHand,
 } from './evaluator';
 export type { EvaluationContext } from './evaluator';

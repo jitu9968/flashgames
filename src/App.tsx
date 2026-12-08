@@ -1,5 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { BookOpen, Crown, LayoutGrid, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Crown,
+  Info,
+  LayoutGrid,
+  PanelRightClose,
+  PanelRightOpen,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
 import {
   HAND_RANK_GUIDE,
   VARIATIONS,
@@ -11,7 +20,7 @@ import {
   swapPlayerCard,
   togglePlayerReveal,
 } from './engine';
-import type { DealResult, Rank, VariationDefinition } from './engine';
+import type { DealResult, DifficultyLevel, Rank, VariationDefinition } from './engine';
 import { CardTable } from './components/CardTable';
 import { ControlBar } from './components/ControlBar';
 import { HandRankingsModal } from './components/HandRankingsModal';
@@ -25,6 +34,12 @@ import {
   playSwapSound,
   playWinChime,
 } from './utils/sound';
+
+const HEADER_DIFFICULTY_PILL: Record<DifficultyLevel, string> = {
+  Beginner: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+  Medium: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
+  Complex: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+};
 
 function safeDeal(
   variationId: string,
@@ -58,6 +73,13 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [showHandRankings, setShowHandRankings] = useState<boolean>(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+
+  // Desktop right-side pinned rules panel (open by default on xl+ so zero scrolling!)
+  const [desktopRulesOpen, setDesktopRulesOpen] = useState<boolean>(true);
+  // Tablet slide-over rules drawer (md..xl)
+  const [tabletRulesOpen, setTabletRulesOpen] = useState<boolean>(false);
+  // Mobile segmented tab ('table' | 'rules') so users switch instantly without scrolling!
+  const [mobileTab, setMobileTab] = useState<'table' | 'rules'>('table');
 
   const [deal, setDeal] = useState<DealResult | null>(() =>
     safeDeal(
@@ -153,8 +175,7 @@ export default function App() {
       if (!deal) return;
       const updated = togglePlayerReveal(deal, playerId);
       setDeal(updated);
-      const justCompletedReveal =
-        !allRevealed && updated.players.every((p) => p.revealed);
+      const justCompletedReveal = !allRevealed && updated.players.every((p) => p.revealed);
       if (justCompletedReveal) {
         playWinChime(soundEnabled);
       } else {
@@ -193,77 +214,189 @@ export default function App() {
     [deal, soundEnabled]
   );
 
+  const handleOpenRules = useCallback(() => {
+    if (window.innerWidth < 768) {
+      setMobileTab('rules');
+    } else if (window.innerWidth < 1280) {
+      setTabletRulesOpen(true);
+    } else {
+      setDesktopRulesOpen(true);
+    }
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col">
-      {/* LUXURY TOP LOUNGE HEADER */}
-      <header className="sticky top-0 z-40 border-b border-amber-400/18 bg-[#071410]/92 backdrop-blur-md">
-        <div className="max-w-[1680px] mx-auto px-4 sm:px-6 h-[65px] flex items-center justify-between gap-3">
-          {/* Left: Mobile Drawer Toggle + Brand */}
-          <div className="flex items-center gap-3 min-w-0">
+      {/* SLEEK COMPACT TOP HEADER (56px) */}
+      <header className="sticky top-0 z-40 border-b border-amber-400/18 bg-[#071410]/94 backdrop-blur-md">
+        <div className="max-w-[1800px] mx-auto px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2.5">
+          {/* Left: Drawer Toggle (< lg) + Brand */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="xl:hidden inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/70 hover:bg-emerald-900/80 px-3 py-2 text-xs font-bold text-amber-200 transition-colors cursor-pointer shrink-0"
+              className="lg:hidden inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/75 hover:bg-emerald-900/80 px-2.5 py-1.5 text-xs font-bold text-amber-200 transition-colors cursor-pointer shrink-0"
             >
               <LayoutGrid className="w-4 h-4 text-amber-300" />
-              <span className="hidden sm:inline">Variations</span>
-              {VARIATIONS.length > 0 && (
-                <span className="rounded-full bg-amber-400/20 px-1.5 py-0.2 text-[10px] tabular-nums">
-                  {VARIATIONS.length}
-                </span>
-              )}
+              <span>Games</span>
+              <span className="rounded-full bg-amber-400/20 px-1.5 text-[10px] tabular-nums">
+                {VARIATIONS.length}
+              </span>
             </button>
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#fae09b] via-[#e5b85c] to-[#9b6c1e] flex items-center justify-center shadow-[0_0_20px_rgba(229,184,92,0.3)] shrink-0">
-                <Crown className="w-5 h-5 text-[#1c1002] fill-[#1c1002]/20" />
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#fae09b] via-[#e5b85c] to-[#9b6c1e] flex items-center justify-center shadow-[0_0_16px_rgba(229,184,92,0.28)] shrink-0">
+                <Crown className="w-4.5 h-4.5 text-[#1c1002] fill-[#1c1002]/20" />
               </div>
-              <div className="min-w-0">
-                <h1 className="font-display text-base sm:text-lg font-extrabold tracking-wide text-gold-gradient truncate">
+              <div className="hidden sm:block shrink-0">
+                <h1 className="font-display text-sm lg:text-base font-extrabold tracking-wide text-gold-gradient leading-none">
                   Royal Flash Studio
                 </h1>
-                <p className="hidden sm:block text-[11px] text-emerald-200/65 leading-none mt-0.5 truncate">
-                  Interactive Teen Patti &amp; Flash Card Lounge
+                <p className="text-[10px] text-emerald-200/60 leading-none mt-1">
+                  {VARIATIONS.length} Teen Patti &amp; Flash Games
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Center: Active Variation Pill (Quick Context) */}
+          {/* Center: Active Variation Quick Pill */}
           {activeVariation && (
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="hidden md:inline-flex xl:pointer-events-none items-center gap-2 rounded-full bg-emerald-950/75 border border-amber-400/25 px-4 py-1.5 text-xs font-semibold text-amber-100 max-w-[440px] lg:max-w-[560px] xl:max-w-[660px]"
+              className="hidden md:inline-flex lg:pointer-events-none items-center gap-1.5 rounded-full bg-emerald-950/75 border border-amber-400/25 px-3 py-1 text-xs font-semibold text-amber-100 min-w-0 max-w-[440px] xl:max-w-[560px]"
             >
               <span className="text-sm leading-none shrink-0" aria-hidden="true">
                 {activeVariation.icon}
               </span>
               <span className="shrink-0 font-bold text-amber-100">{activeVariation.name}</span>
-              <span className="text-amber-300/60 shrink-0">·</span>
-              <span className="text-emerald-200/80 text-[11px] truncate">
+              <span
+                className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[9.5px] font-bold ${
+                  HEADER_DIFFICULTY_PILL[activeVariation.difficulty]
+                }`}
+              >
+                {activeVariation.difficulty}
+              </span>
+              <span className="hidden xl:inline text-amber-300/50 shrink-0">·</span>
+              <span className="hidden xl:inline text-emerald-200/75 text-[11px] truncate">
                 {activeVariation.subtitle}
               </span>
             </button>
           )}
 
-          {/* Right: Hand Rankings Guide Modal Trigger */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: Rules Panel Toggle + Hand Rankings Modal */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Desktop (xl+) Rules Side Panel Toggle */}
+            <button
+              type="button"
+              onClick={() => setDesktopRulesOpen((prev) => !prev)}
+              title={desktopRulesOpen ? 'Hide side-by-side Rules panel' : 'Show side-by-side Rules panel'}
+              className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                desktopRulesOpen
+                  ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-100'
+                  : 'border-amber-400/25 bg-black/30 text-amber-200 hover:bg-amber-400/12'
+              }`}
+            >
+              {desktopRulesOpen ? (
+                <PanelRightClose className="w-3.5 h-3.5 text-emerald-300" />
+              ) : (
+                <PanelRightOpen className="w-3.5 h-3.5 text-amber-300" />
+              )}
+              <span>{desktopRulesOpen ? 'Hide Rules' : 'Show Rules'}</span>
+            </button>
+
+            {/* Tablet (md..xl) Rules Slide-Over Trigger */}
+            <button
+              type="button"
+              onClick={() => setTabletRulesOpen(true)}
+              className="hidden md:inline-flex xl:hidden items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-bold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Rules</span>
+            </button>
+
+            {/* Hand Rankings Reference Button */}
             <button
               type="button"
               onClick={() => setShowHandRankings(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-gradient-to-b from-amber-400/18 to-amber-500/8 hover:from-amber-400/28 hover:to-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 shadow-[0_2px_12px_rgba(229,184,92,0.14)] transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-gradient-to-b from-amber-400/18 to-amber-500/8 hover:from-amber-400/28 hover:to-amber-500/15 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-200 shadow-[0_2px_10px_rgba(229,184,92,0.12)] transition-all cursor-pointer whitespace-nowrap"
             >
-              <BookOpen className="w-3.5 h-3.5 text-amber-300" />
-              <span className="hidden sm:inline">Hand Rankings Guide</span>
-              <span className="sm:hidden">Rankings</span>
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden sm:inline">Hand Rankings</span>
+              <span className="sm:hidden">Ranks</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* BODY LAYOUT: LEFT SIDEBAR + MAIN CASINO STAGE */}
-      <div className="flex-1 flex max-w-[1680px] w-full mx-auto">
+      {/* MOBILE STICKY GAME BAR + VIEW SWITCHER (< md) — ZERO SCROLL FOR RULES! */}
+      {activeVariation && (
+        <div className="md:hidden sticky top-[56px] z-30 border-b border-amber-400/15 bg-[#091813]/96 backdrop-blur-md px-3 py-2 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+            >
+              <span className="text-base leading-none shrink-0">{activeVariation.icon}</span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-extrabold text-amber-100 truncate">
+                    {activeVariation.name}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full border px-1.5 text-[9px] font-bold leading-4 ${
+                      HEADER_DIFFICULTY_PILL[activeVariation.difficulty]
+                    }`}
+                  >
+                    {activeVariation.difficulty}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-emerald-200/65 truncate">
+                  {activeVariation.subtitle}
+                </p>
+              </div>
+            </button>
+
+            {/* Instant Segmented Switcher: Table | Rules */}
+            <div
+              className="inline-flex rounded-xl bg-black/40 border border-amber-400/20 p-0.5 shrink-0"
+              role="tablist"
+              aria-label="Mobile view switcher"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'table'}
+                onClick={() => setMobileTab('table')}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                  mobileTab === 'table'
+                    ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-sm'
+                    : 'text-emerald-200/75 hover:text-amber-100'
+                }`}
+              >
+                Table
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'rules'}
+                onClick={() => setMobileTab('rules')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                  mobileTab === 'rules'
+                    ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-sm'
+                    : 'text-emerald-200/75 hover:text-amber-100'
+                }`}
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>Rules</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BODY LAYOUT: LEFT SIDEBAR + MAIN STAGE + RIGHT PINNED RULES PANEL (xl+) */}
+      <div className="flex-1 flex max-w-[1800px] w-full mx-auto">
         <VariationSidebar
           variations={VARIATIONS}
           activeVariationId={activeVariation?.id ?? ''}
@@ -272,9 +405,8 @@ export default function App() {
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 px-3.5 py-3 sm:px-6 sm:py-4 space-y-3.5">
+        <main className="flex-1 min-w-0 px-3 py-2.5 sm:px-4 sm:py-3 space-y-2.5">
           {!activeVariation || !deal ? (
-            /* Graceful Guard State while Engine is Initializing / Stubbed */
             <div className="rounded-3xl border border-amber-400/25 bg-[#0a1d17]/90 p-10 text-center max-w-xl mx-auto my-12 shadow-2xl">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 mb-4">
                 <Sparkles className="w-7 h-7" />
@@ -283,51 +415,112 @@ export default function App() {
                 Preparing the Royal Felt Table
               </h2>
               <p className="mt-2 text-sm text-emerald-100/75 leading-relaxed">
-                Shuffling the 24 Flash variations and dealing engine. Once the game engine finishes
-                loading, your interactive table will appear right here.
+                Shuffling all {VARIATIONS.length} Flash variations and dealing engine.
               </p>
             </div>
           ) : (
             <>
-              {/* 1. Prominent Interactive Sliders & Controls */}
-              <ControlBar
-                variation={activeVariation}
-                playerCount={playerCount}
-                cardsPerPlayer={cardsPerPlayer}
-                deckInfo={deckInfo}
-                allRevealed={allRevealed}
-                soundEnabled={soundEnabled}
-                onPlayerCountChange={handlePlayerCountChange}
-                onCardsPerPlayerChange={handleCardsPerPlayerChange}
-                onDealNewHand={handleDealNewHand}
-                onToggleRevealAll={handleToggleRevealAll}
-                onToggleSound={() => setSoundEnabled((prev) => !prev)}
-              />
+              {/* MOBILE RULES TAB VIEW (< md when mobileTab === 'rules') */}
+              <div className={mobileTab === 'rules' ? 'md:hidden' : 'hidden'}>
+                <VariationGuide variation={activeVariation} />
+              </div>
 
-              {/* 2. Luxury Oval Felt Card Table (2-8 Seats) */}
-              <CardTable
-                deal={deal}
-                dealCounter={dealCounter}
-                allRevealed={allRevealed}
-                onDealNewHand={handleDealNewHand}
-                onTogglePlayerReveal={handleTogglePlayerReveal}
-                onSwapCard={handleSwapCard}
-                onSelectDealerWildRank={handleSelectDealerWildRank}
-              />
+              {/* MAIN TABLE VIEW (always visible on md+, or on mobile when mobileTab === 'table') */}
+              <div className={mobileTab === 'rules' ? 'hidden md:block space-y-2.5' : 'space-y-2.5'}>
+                {/* Compact 1-Line Quick Rule Strip (visible when desktop right panel is closed, or on tablet/mobile) */}
+                <div
+                  className={`rounded-xl border border-emerald-400/15 bg-black/25 px-3 py-1.5 flex items-center justify-between gap-2 ${
+                    desktopRulesOpen ? 'xl:hidden' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Info className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <p className="text-[11.5px] text-emerald-50/85 truncate">
+                      {activeVariation.tagline}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenRules}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 px-2 py-0.5 text-[10.5px] font-bold text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    <span>Full Rules</span>
+                  </button>
+                </div>
 
-              {/* 3. Plain-English Winner Verdict & All-Hands Comparison */}
-              <WinnerVerdictBar
-                deal={deal}
-                allRevealed={allRevealed}
-                onRevealAll={handleRevealAll}
-              />
+                {/* 1. Compact Sliders & Action Controls */}
+                <ControlBar
+                  variation={activeVariation}
+                  playerCount={playerCount}
+                  cardsPerPlayer={cardsPerPlayer}
+                  deckInfo={deckInfo}
+                  allRevealed={allRevealed}
+                  soundEnabled={soundEnabled}
+                  onPlayerCountChange={handlePlayerCountChange}
+                  onCardsPerPlayerChange={handleCardsPerPlayerChange}
+                  onDealNewHand={handleDealNewHand}
+                  onToggleRevealAll={handleToggleRevealAll}
+                  onToggleSound={() => setSoundEnabled((prev) => !prev)}
+                />
 
-              {/* 4. Ultra-Easy Variation Guide & Visual Example Hand */}
-              <VariationGuide variation={activeVariation} />
+                {/* 2. Luxury Oval Felt Card Table (2-8 Seats) */}
+                <CardTable
+                  deal={deal}
+                  dealCounter={dealCounter}
+                  allRevealed={allRevealed}
+                  onDealNewHand={handleDealNewHand}
+                  onTogglePlayerReveal={handleTogglePlayerReveal}
+                  onSwapCard={handleSwapCard}
+                  onSelectDealerWildRank={handleSelectDealerWildRank}
+                />
+
+                {/* 3. Plain-English Winner Verdict & All-Hands Comparison */}
+                <WinnerVerdictBar
+                  deal={deal}
+                  allRevealed={allRevealed}
+                  onRevealAll={handleRevealAll}
+                />
+              </div>
             </>
           )}
         </main>
+
+        {/* DESKTOP RIGHT PINNED RULES INSPECTOR (xl+, ZERO SCROLL NEEDED!) */}
+        {activeVariation && desktopRulesOpen && (
+          <aside
+            aria-label="Active Game Rules and Example"
+            className="hidden xl:block w-[310px] 2xl:w-[345px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
+          >
+            <VariationGuide
+              variation={activeVariation}
+              compact
+              onClose={() => setDesktopRulesOpen(false)}
+            />
+          </aside>
+        )}
       </div>
+
+      {/* TABLET SLIDE-OVER RULES DRAWER (md .. xl) */}
+      {activeVariation && tabletRulesOpen && (
+        <div className="hidden md:flex xl:hidden fixed inset-0 z-50 justify-end">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            onClick={() => setTabletRulesOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            aria-label="Active Game Rules and Example"
+            className="relative z-10 w-[360px] max-w-[90vw] h-full shadow-2xl"
+          >
+            <VariationGuide
+              variation={activeVariation}
+              compact
+              onClose={() => setTabletRulesOpen(false)}
+            />
+          </aside>
+        </div>
+      )}
 
       {/* Hand Rankings Reference Modal */}
       <HandRankingsModal

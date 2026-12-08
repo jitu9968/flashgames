@@ -118,7 +118,8 @@ export function PlayingCard({
 
   const isWild = faceUp && (Boolean(wildSubstitution) || isExampleWild);
   const wildTargetText = wildSubstitution
-    ? `${formatRank(wildSubstitution.becomesRank)}${formatSuitSymbol(wildSubstitution.becomesSuit)}`
+    ? (wildSubstitution.displayLabel ??
+      `${formatRank(wildSubstitution.becomesRank)}${formatSuitSymbol(wildSubstitution.becomesSuit)}`)
     : exampleWildLabel;
 
   const colorClass = isPrintedJoker

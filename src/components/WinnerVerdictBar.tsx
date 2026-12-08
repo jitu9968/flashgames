@@ -50,6 +50,70 @@ export function WinnerVerdictBar({
                     High + Low Split Pot
                   </span>
                 )}
+                {(deal.variation.omahaConstraint ||
+                  deal.variation.boardConstraint === 'exact-2-private-1-board') && (
+                  <span className="rounded-full bg-purple-400/15 border border-purple-300/35 px-2 py-0.5 text-[10px] font-semibold text-purple-200">
+                    Strict 2 Private + 1 Board
+                  </span>
+                )}
+                {deal.variation.boardConstraint === 'exact-1-private-2-board' && (
+                  <span className="rounded-full bg-purple-400/15 border border-purple-300/35 px-2 py-0.5 text-[10px] font-semibold text-purple-200">
+                    Strict 1 Private + 2 Board
+                  </span>
+                )}
+                {deal.variation.boardConstraint === 'at-least-1-private' && (
+                  <span className="rounded-full bg-sky-400/15 border border-sky-300/35 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+                    Must Use ≥1 Private Card
+                  </span>
+                )}
+                {(deal.variation.openJokerMode === 'hukam' ||
+                  deal.variation.openJokerMode === 'hukam-only' ||
+                  deal.variation.openJokerMode === 'hukam-neighbors') &&
+                  deal.openJokerCard && (
+                    <span className="rounded-full bg-rose-400/15 border border-rose-300/35 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                      Hukam Trump: {formatSuitSymbol(deal.openJokerCard.suit)}
+                    </span>
+                  )}
+                {deal.variation.fixedTrumpSuit && (
+                  <span className="rounded-full bg-rose-400/15 border border-rose-300/35 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                    Permanent Trump: {formatSuitSymbol(deal.variation.fixedTrumpSuit)}
+                  </span>
+                )}
+                {deal.variation.pureSeqBeatsTrail && (
+                  <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                    Pure Seq &gt; Trail
+                  </span>
+                )}
+                {deal.variation.sameColorCountsAsFlush && (
+                  <span className="rounded-full bg-pink-400/15 border border-pink-300/35 px-2 py-0.5 text-[10px] font-semibold text-pink-200">
+                    Red/Black = Color
+                  </span>
+                )}
+                {deal.variation.openJokerMode === 'suit' && deal.openJokerCard && (
+                  <span className="rounded-full bg-yellow-400/15 border border-yellow-300/35 px-2 py-0.5 text-[10px] font-semibold text-yellow-200">
+                    Wild Suit: {formatSuitSymbol(deal.openJokerCard.suit)}
+                  </span>
+                )}
+                {deal.variation.wildSuits && deal.variation.wildSuits.length > 0 && (
+                  <span className="rounded-full bg-yellow-400/15 border border-yellow-300/35 px-2 py-0.5 text-[10px] font-semibold text-yellow-200">
+                    Wild Suit: {deal.variation.wildSuits.map((s) => formatSuitSymbol(s)).join(' ')}
+                  </span>
+                )}
+                {deal.variation.allowSkipSequences && (
+                  <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                    Skip-Step Runs Active
+                  </span>
+                )}
+                {deal.variation.allowWrapSequences && (
+                  <span className="rounded-full bg-violet-400/15 border border-violet-300/35 px-2 py-0.5 text-[10px] font-semibold text-violet-200">
+                    K-A-2 Wrap Legal
+                  </span>
+                )}
+                {deal.variation.aceLowOnly && (
+                  <span className="rounded-full bg-orange-400/15 border border-orange-300/35 px-2 py-0.5 text-[10px] font-semibold text-orange-200">
+                    Ace = 1 (Kings #1)
+                  </span>
+                )}
               </div>
               <p className="text-sm sm:text-[15px] font-medium text-amber-50/95 leading-snug mt-0.5">
                 {deal.winnerExplanation}
@@ -226,8 +290,9 @@ export function WinnerVerdictBar({
                               className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 border border-amber-300/35 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
                             >
                               <Sparkles className="w-2.5 h-2.5" />
-                              Wild → {formatRank(ws.becomesRank)}
-                              {formatSuitSymbol(ws.becomesSuit)}
+                              Wild →{' '}
+                              {ws.displayLabel ??
+                                `${formatRank(ws.becomesRank)}${formatSuitSymbol(ws.becomesSuit)}`}
                             </span>
                           ))}
                         </div>

@@ -15,13 +15,18 @@ export type HandCategory =
   | 'color'          // Flush
   | 'pair'           // Pair
   | 'high-card'      // High Card
-  | 'number-999';    // Closest to 999 variation
+  | 'number-999'     // Closest to 999 / 000 / 555 / 777 variation
+  | 'blackjack-21'   // Closest to 21 without busting
+  | 'twenty-seven'   // Closest to 27 (Sattais) without busting
+  | 'baccarat-9'     // Sum mod 10 closest to 9
+  | 'point-sum';     // Total card point sum (High Points / Golf Low Sum)
 
 export interface WildSubstitution {
   originalCardId: string;
   becomesRank: Rank;
   becomesSuit: Suit;
   reason: string;
+  displayLabel?: string;
 }
 
 export interface EvaluatedHand {
@@ -43,7 +48,56 @@ export type VariationCategory =
   | 'multi-card'
   | 'community';
 
-export type DifficultyLevel = 'Beginner' | 'Easy Twist' | 'Wild Fun' | 'Strategic';
+export type DifficultyLevel = 'Beginner' | 'Medium' | 'Complex';
+
+export type OpenJokerMode =
+  | 'rank'
+  | 'suit'
+  | 'neighbors'
+  | 'plus-one'
+  | 'minus-one'
+  | 'plus-one-and-rank'
+  | 'minus-one-and-rank'
+  | 'hukam'
+  | 'hukam-only'
+  | 'hukam-neighbors'
+  | 'digit-9'
+  | 'digit-7'
+  | 'bj-wild'
+  | 'baccarat-wild';
+
+export type PersonalWildMode =
+  | 'lowest'
+  | 'highest'
+  | 'middle'
+  | 'second-highest'
+  | 'second-lowest'
+  | 'lone-color'
+  | 'neighbor-kiss'
+  | 'kiss-pair'
+  | 'double-kiss';
+
+export type BoardConstraint =
+  | 'any'
+  | 'exact-2-private-1-board'
+  | 'exact-1-private-2-board'
+  | 'at-least-1-private';
+
+export type ScoringMode =
+  | 'standard'
+  | '999'
+  | '777'
+  | '000'
+  | '555'
+  | 'blackjack-21'
+  | '27-flash'
+  | 'baccarat-9'
+  | 'point-sum';
+
+export interface SpecificWildCard {
+  rank: Rank;
+  suit: Suit;
+}
 
 export interface ExampleCardSpec {
   rank: Rank | 0;
@@ -72,9 +126,26 @@ export interface VariationDefinition {
   maxCardsPerPlayer: number;
   communityCardCount: number;
   hasOpenJokerCard: boolean;
+  openJokerMode?: OpenJokerMode;
   hasDealerWildRank: boolean;
   addsPersonalJoker: boolean;
   supportsCardSwap: boolean;
+  maxSwaps?: number;
+  omahaConstraint?: boolean;
+  boardConstraint?: BoardConstraint;
+  scoringMode?: ScoringMode;
+  pointSumAceValue?: 1 | 11 | 14;
+  wildRanks?: Rank[];
+  wildSuits?: Suit[];
+  wildCards?: SpecificWildCard[];
+  fixedTrumpSuit?: Suit;
+  personalWildMode?: PersonalWildMode;
+  colorBeatsSequence?: boolean;
+  pureSeqBeatsTrail?: boolean;
+  sameColorCountsAsFlush?: boolean;
+  allowWrapSequences?: boolean;
+  allowSkipSequences?: boolean;
+  aceLowOnly?: boolean;
   startsBlind: boolean;
   isLowball: boolean;
   isHighLowSplit: boolean;
@@ -97,6 +168,7 @@ export interface PlayerState {
   isWinner: boolean;
   winBadge?: string;
   swappedCardOnce?: boolean;
+  swapCount?: number;
 }
 
 export interface GameConfig {

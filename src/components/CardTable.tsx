@@ -1,5 +1,5 @@
 import { Crown, Eye, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
-import { formatRank } from '../engine';
+import { formatRank, formatSuitSymbol, getNeighborRanks } from '../engine';
 import type { DealResult, PlayerState, Rank, WildSubstitution } from '../engine';
 import { PlayingCard } from './PlayingCard';
 import type { CardHighlightState, CardSize } from './PlayingCard';
@@ -129,10 +129,13 @@ function PlayerSeat({
   compactMobile = false,
 }: PlayerSeatProps) {
   const showWinnerCrown = allRevealed && player.isWinner;
+  const maxSwaps = deal.variation.maxSwaps ?? (deal.variation.supportsCardSwap ? 1 : 0);
+  const usedSwaps = player.swapCount ?? (player.swappedCardOnce ? 1 : 0);
+  const swapsLeft = Math.max(0, maxSwaps - usedSwaps);
   const canSwapCards =
     player.isHuman &&
     deal.variation.supportsCardSwap &&
-    !player.swappedCardOnce &&
+    swapsLeft > 0 &&
     player.revealed &&
     deal.remainingDeck.length > 0;
 
@@ -151,9 +154,19 @@ function PlayerSeat({
 
   const sizing = compactMobile
     ? {
-        size: (player.isHuman ? 'md' : player.cards.length >= 6 ? 'xs' : 'sm') as CardSize,
-        overlapClass: player.cards.length >= 5 ? '-ml-4' : '-ml-2.5',
-        fanSpreadDeg: 3,
+        size: (player.isHuman
+          ? player.cards.length >= 6
+            ? 'sm'
+            : 'md'
+          : 'xs') as CardSize,
+        overlapClass: player.isHuman
+          ? player.cards.length >= 5
+            ? '-ml-3.5'
+            : '-ml-2'
+          : player.cards.length >= 5
+            ? '-ml-4.5'
+            : '-ml-3',
+        fanSpreadDeg: 2.5,
       }
     : getSeatCardSizing(player.isHuman, playerCount, player.cards.length);
 
@@ -163,15 +176,15 @@ function PlayerSeat({
 
   return (
     <div
-      className={`flex flex-col items-center gap-1.5 select-none ${
-        compactMobile ? 'w-full rounded-xl bg-black/25 border border-emerald-400/15 p-3' : ''
+      className={`flex flex-col items-center gap-1 select-none ${
+        compactMobile ? 'w-full rounded-xl bg-black/28 border border-emerald-400/15 px-2 py-2.5' : ''
       }`}
     >
-      {/* Swap prompt cue above Seat 0 in Discard & Draw */}
+      {/* Swap prompt cue above Seat 0 in Discard & Draw / Double Draw */}
       {canSwapCards && (
         <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 shadow-sm animate-pulse">
           <RefreshCw className="w-2.5 h-2.5" />
-          <span>Click any card to swap (1 left)</span>
+          <span>Click any card to swap ({swapsLeft} left)</span>
         </div>
       )}
 
@@ -276,9 +289,9 @@ function PlayerSeat({
               You
             </span>
           )}
-          {player.swappedCardOnce && (
+          {usedSwaps > 0 && (
             <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1 text-[9px] font-semibold text-emerald-200">
-              Swapped
+              {maxSwaps > 1 ? `Swapped ${usedSwaps}/${maxSwaps}` : 'Swapped'}
             </span>
           )}
         </div>
@@ -373,65 +386,141 @@ export function CardTable({
         </button>
 
         {/* Conditional Open Joker Spotlight */}
-        {deal.openJokerCard && (
-          <div className="flex flex-col items-center">
-            <div className="relative rounded-xl p-1 bg-gradient-to-b from-amber-400/25 to-amber-500/5 border border-amber-300/45 shadow-[0_0_24px_rgba(245,184,92,0.25)]">
-              <PlayingCard
-                key={`joker-${dealCounter}-${deal.openJokerCard.id}`}
-                card={deal.openJokerCard}
-                faceUp
-                size="md"
-                animateDeal
-                dealDelayMs={120}
-              />
+        {deal.openJokerCard && (() => {
+          const oj = deal.openJokerCard;
+          const mode = deal.variation.openJokerMode ?? 'rank';
+          let badgeText = `Open Joker · All ${formatRank(oj.rank)}s Wild!`;
+          if (oj.rank !== 0) {
+            const [lo, hi] = getNeighborRanks(oj.rank as Rank);
+            if (mode === 'suit') {
+              badgeText = `Rang Wild · All ${formatSuitSymbol(oj.suit)} Cards Wild!`;
+            } else if (mode === 'hukam-only') {
+              badgeText = `Pure Hukam · ${formatSuitSymbol(oj.suit)} Trump Suit (No Wilds)`;
+            } else if (mode === 'neighbors') {
+              badgeText = `Neighbors · ${formatRank(lo)}s & ${formatRank(hi)}s Wild (${formatRank(oj.rank)} normal)`;
+            } else if (mode === 'plus-one') {
+              badgeText = `Aage (+1) · All ${formatRank(hi)}s Wild!`;
+            } else if (mode === 'minus-one') {
+              badgeText = `Piche (−1) · All ${formatRank(lo)}s Wild!`;
+            } else if (mode === 'plus-one-and-rank') {
+              badgeText = `Up-Ladder · ${formatRank(oj.rank)}s & ${formatRank(hi)}s Wild!`;
+            } else if (mode === 'minus-one-and-rank') {
+              badgeText = `Down-Ladder · ${formatRank(lo)}s & ${formatRank(oj.rank)}s Wild!`;
+            } else if (mode === 'hukam') {
+              badgeText = `Hukam · ${formatRank(oj.rank)}s Wild & ${formatSuitSymbol(oj.suit)} Trump!`;
+            } else if (mode === 'hukam-neighbors') {
+              badgeText = `Hukam ±1 · ${formatRank(lo)}s/${formatRank(hi)}s Wild + ${formatSuitSymbol(oj.suit)} Trump!`;
+            } else if (mode === 'digit-9') {
+              badgeText = `999 Wild · All ${formatRank(oj.rank)}s = 9!`;
+            } else if (mode === 'digit-7') {
+              badgeText = `777 Wild · All ${formatRank(oj.rank)}s = 7!`;
+            } else if (mode === 'bj-wild') {
+              badgeText = `21 Wild · All ${formatRank(oj.rank)}s = 1–11!`;
+            } else if (mode === 'baccarat-wild') {
+              badgeText = `Baccarat Wild · All ${formatRank(oj.rank)}s = 0–9!`;
+            }
+          }
+
+          return (
+            <div className="flex flex-col items-center">
+              <div className="relative rounded-xl p-1 bg-gradient-to-b from-amber-400/25 to-amber-500/5 border border-amber-300/45 shadow-[0_0_24px_rgba(245,184,92,0.25)]">
+                <PlayingCard
+                  key={`joker-${dealCounter}-${oj.id}`}
+                  card={oj}
+                  faceUp
+                  size={deal.communityCards.length >= 3 ? 'sm' : 'md'}
+                  animateDeal
+                  dealDelayMs={120}
+                />
+              </div>
+              <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap max-w-[260px] truncate">
+                <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                <span className="truncate">{badgeText}</span>
+              </div>
             </div>
-            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-              <Sparkles className="w-3 h-3 text-amber-300" />
-              <span>
-                Open Joker · All {formatRank(deal.openJokerCard.rank)}s are Wild!
-              </span>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Conditional Community Cards */}
-        {deal.communityCards.length > 0 && (
-          <div className="flex flex-col items-center">
-            <div className="flex items-center justify-center gap-2 rounded-xl bg-black/25 border border-amber-400/25 px-3 py-2">
-              {deal.communityCards.map((card, idx) => {
-                const usedByWinner = winnerBestIds.has(card.id);
-                const usedByHuman = humanBestIds.has(card.id);
-                const highlighted = usedByWinner || usedByHuman;
+        {deal.communityCards.length > 0 && (() => {
+          const constraint =
+            deal.variation.boardConstraint ??
+            (deal.variation.omahaConstraint ? 'exact-2-private-1-board' : 'any');
+          const boardCaption =
+            constraint === 'exact-2-private-1-board'
+              ? 'Omaha Board · Use 2 Private + 1 Board'
+              : constraint === 'exact-1-private-2-board'
+                ? 'Reverse Omaha · Use 1 Private + 2 Board'
+                : constraint === 'at-least-1-private'
+                  ? 'Shared Board · Must Use ≥1 Private Card'
+                  : 'Shared Center Cards';
+          const isBoardWild = (card: DealResult['communityCards'][number]) => {
+            if (card.rank === 0 || card.suit === 'joker') return false;
+            if (deal.variation.wildSuits?.includes(card.suit)) return true;
+            if (deal.variation.wildRanks?.includes(card.rank)) return true;
+            if (!deal.openJokerCard || deal.openJokerCard.rank === 0) return false;
+            const mode = deal.variation.openJokerMode ?? 'rank';
+            const ojRank = deal.openJokerCard.rank as Rank;
+            if (mode === 'suit') return card.suit === deal.openJokerCard.suit;
+            if (mode === 'hukam-only') return false;
+            if (mode === 'rank' || mode === 'hukam') return card.rank === ojRank;
+            if (mode === 'neighbors' || mode === 'hukam-neighbors') {
+              const [lo, hi] = getNeighborRanks(ojRank);
+              return card.rank === lo || card.rank === hi;
+            }
+            if (mode === 'plus-one-and-rank') {
+              return card.rank === ojRank || card.rank === getNeighborRanks(ojRank)[1];
+            }
+            if (mode === 'minus-one-and-rank') {
+              return card.rank === ojRank || card.rank === getNeighborRanks(ojRank)[0];
+            }
+            if (mode === 'plus-one') return card.rank === getNeighborRanks(ojRank)[1];
+            if (mode === 'minus-one') return card.rank === getNeighborRanks(ojRank)[0];
+            return false;
+          };
 
-                return (
-                  <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
-                    <PlayingCard
-                      card={card}
-                      faceUp
-                      size="sm"
-                      highlightState={highlighted ? 'best' : 'normal'}
-                      animateDeal
-                      dealDelayMs={140 + idx * 70}
-                      title={
-                        usedByWinner && usedByHuman
-                          ? 'Shared card used in both Your hand and the Winning hand!'
-                          : usedByWinner
-                            ? 'Shared card used in the Winning hand'
-                            : usedByHuman
-                              ? 'Shared card used in Your best 3-card hand'
-                              : 'Shared community card'
-                      }
-                    />
-                  </div>
-                );
-              })}
+          return (
+            <div className="flex flex-col items-center">
+              <div className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-black/25 border border-amber-400/25 px-2.5 py-2 pt-3 flex-wrap">
+                {deal.communityCards.map((card, idx) => {
+                  const usedByWinner = winnerBestIds.has(card.id);
+                  const usedByHuman = humanBestIds.has(card.id);
+                  const highlighted = usedByWinner || usedByHuman;
+                  const sharedWild = isBoardWild(card);
+
+                  return (
+                    <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
+                      <PlayingCard
+                        card={card}
+                        faceUp
+                        size={deal.communityCards.length >= 4 ? 'xs' : 'sm'}
+                        isExampleWild={sharedWild}
+                        exampleWildLabel={sharedWild ? 'WILD' : undefined}
+                        highlightState={highlighted ? 'best' : 'normal'}
+                        animateDeal
+                        dealDelayMs={140 + idx * 60}
+                        title={
+                          sharedWild
+                            ? 'Shared board card is Wild for everyone!'
+                            : usedByWinner && usedByHuman
+                              ? 'Shared card used in both Your hand and the Winning hand!'
+                              : usedByWinner
+                                ? 'Shared card used in the Winning hand'
+                                : usedByHuman
+                                  ? 'Shared card used in Your best 3-card hand'
+                                  : 'Shared community card'
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200/85 text-center">
+                {boardCaption}
+              </span>
             </div>
-            <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200/85">
-              Shared Center Cards
-              {humanBestIds.size > 0 || winnerBestIds.size > 0 ? ' · Gold = Used in Best Hand' : ''}
-            </span>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Conditional Maang Patta Wild Rank Picker */}
@@ -470,15 +559,15 @@ export function CardTable({
   return (
     <div className="w-full">
       {/* DESKTOP / TABLET OVAL CASINO TABLE (md+) */}
-      <div className="hidden md:block relative w-full min-h-[515px] lg:min-h-[530px] xl:min-h-[545px] select-none">
+      <div className="hidden md:block relative w-full min-h-[465px] lg:min-h-[485px] xl:min-h-[500px] select-none">
         {/* Walnut Outer Rail + Emerald Felt Oval */}
-        <div className="absolute inset-x-6 inset-y-6 lg:inset-x-10 lg:inset-y-7 rounded-[210px] casino-walnut-rail p-3 lg:p-3.5">
+        <div className="absolute inset-x-4 inset-y-5 lg:inset-x-6 lg:inset-y-6 rounded-[200px] casino-walnut-rail p-2.5 lg:p-3">
           {/* Champagne Gold Rim Accent */}
-          <div className="w-full h-full rounded-[206px] p-[2px] bg-gradient-to-b from-amber-200/45 via-amber-500/20 to-amber-200/35">
+          <div className="w-full h-full rounded-[196px] p-[2px] bg-gradient-to-b from-amber-200/45 via-amber-500/20 to-amber-200/35">
             {/* Emerald Felt Surface */}
-            <div className="w-full h-full rounded-[204px] casino-felt-surface flex items-center justify-center p-7 lg:p-10">
+            <div className="w-full h-full rounded-[194px] casino-felt-surface flex items-center justify-center p-6 lg:p-8">
               {/* Inner Stitched Gold Betting Line */}
-              <div className="w-full h-full rounded-[176px] casino-felt-inner-line flex items-center justify-center">
+              <div className="w-full h-full rounded-[166px] casino-felt-inner-line flex items-center justify-center">
                 {/* Center Felt Action Zone */}
                 <div className="relative z-20 max-w-[440px]">{centerFeltContent}</div>
               </div>
@@ -513,10 +602,10 @@ export function CardTable({
       </div>
 
       {/* MOBILE RESPONSIVE FELT TABLE (< md) */}
-      <div className="md:hidden rounded-3xl casino-walnut-rail p-2.5">
-        <div className="rounded-[20px] casino-felt-surface p-3.5 flex flex-col gap-4">
+      <div className="md:hidden rounded-2xl casino-walnut-rail p-2">
+        <div className="rounded-[14px] casino-felt-surface p-2.5 flex flex-col gap-2.5">
           {/* Center Deck / Joker / Community / Maang Patta */}
-          <div className="rounded-2xl casino-felt-inner-line py-2">{centerFeltContent}</div>
+          <div className="rounded-xl casino-felt-inner-line py-1.5">{centerFeltContent}</div>
 
           {/* Seat 0 ("You") Featured */}
           {humanPlayer && (
@@ -532,8 +621,8 @@ export function CardTable({
             />
           )}
 
-          {/* Opponent Seats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Opponent Seats Grid: Clean 2-column grid on mobile */}
+          <div className="grid grid-cols-2 gap-2">
             {deal.players
               .filter((p) => !p.isHuman)
               .map((player) => (
