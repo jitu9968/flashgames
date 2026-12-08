@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   card999Digit,
+  createDemoSession,
   dealGame,
   evaluatePlayerHand,
   getDeckCapacityInfo,
@@ -1332,5 +1333,73 @@ describe('Determinism, Double Deck & Full Slider Matrix (134 variations × 2..8 
         }
       }
     }
+  });
+});
+
+describe('Rules-Driven Demo Mode', () => {
+  it('generates valid rule-accurate demo scripts for all 134 variations', () => {
+    for (const variation of VARIATIONS) {
+      const session = createDemoSession({
+        variationId: variation.id,
+        playerCount: 4,
+        cardsPerPlayer: variation.defaultCardsPerPlayer,
+        seed: 777,
+      });
+
+      expect(session.variationId).toBe(variation.id);
+      expect(session.steps.length).toBeGreaterThanOrEqual(6);
+
+      const first = session.steps[0];
+      const last = session.steps[session.steps.length - 1];
+      expect(first.kind).toBe('deal');
+      expect(first.dealSnapshot.players.every((p) => !p.revealed)).toBe(true);
+      expect(first.hideOpenJoker).toBe(variation.hasOpenJokerCard);
+      expect(first.hideCommunityCards).toBe(variation.communityCardCount > 0);
+
+      expect(last.kind).toBe('showdown');
+      expect(last.dealSnapshot.players.every((p) => p.revealed)).toBe(true);
+      expect(last.hideOpenJoker).toBe(false);
+      expect(last.hideCommunityCards).toBe(false);
+      expect(last.dealSnapshot.winnerIds.length).toBeGreaterThanOrEqual(1);
+
+      const kinds = session.steps.map((s) => s.kind);
+      expect(kinds).toContain('reveal-human');
+      expect(kinds.filter((k) => k === 'reveal-opponent')).toHaveLength(3);
+
+      if (variation.hasOpenJokerCard) {
+        expect(kinds).toContain('open-joker');
+      }
+      if (variation.hasDealerWildRank) {
+        expect(kinds).toContain('dealer-wild');
+      }
+      if (variation.communityCardCount > 0) {
+        expect(kinds).toContain('community-board');
+      }
+    }
+  });
+
+  it('executes real deck swaps during swap-card demo steps for Discard & Draw and Triple Draw', () => {
+    const discardDemo = createDemoSession({
+      variationId: 'discard-draw',
+      playerCount: 4,
+      cardsPerPlayer: 3,
+      seed: 123,
+    });
+    const swapSteps = discardDemo.steps.filter((s) => s.kind === 'swap-card');
+    expect(swapSteps).toHaveLength(1);
+    expect(swapSteps[0].dealSnapshot.players[0].swapCount).toBe(1);
+    expect(swapSteps[0].dealSnapshot.remainingDeck.length).toBe(
+      discardDemo.steps[0].dealSnapshot.remainingDeck.length - 1
+    );
+
+    const tripleDemo = createDemoSession({
+      variationId: 'triple-draw-flash',
+      playerCount: 4,
+      cardsPerPlayer: 3,
+      seed: 123,
+    });
+    const tripleSwaps = tripleDemo.steps.filter((s) => s.kind === 'swap-card');
+    expect(tripleSwaps.length).toBeGreaterThanOrEqual(1);
+    expect(tripleSwaps.length).toBeLessThanOrEqual(3);
   });
 });

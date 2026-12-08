@@ -2,8 +2,10 @@ import {
   Eye,
   EyeOff,
   Layers,
+  Play,
   RotateCcw,
   Shuffle,
+  Square,
   Users,
   Volume2,
   VolumeX,
@@ -17,10 +19,12 @@ interface ControlBarProps {
   deckInfo: DeckCapacityInfo;
   allRevealed: boolean;
   soundEnabled: boolean;
+  isDemoMode: boolean;
   onPlayerCountChange: (count: number) => void;
   onCardsPerPlayerChange: (cards: number) => void;
   onDealNewHand: () => void;
   onToggleRevealAll: () => void;
+  onToggleDemoMode: () => void;
   onToggleSound: () => void;
 }
 
@@ -31,10 +35,12 @@ export function ControlBar({
   deckInfo,
   allRevealed,
   soundEnabled,
+  isDemoMode,
   onPlayerCountChange,
   onCardsPerPlayerChange,
   onDealNewHand,
   onToggleRevealAll,
+  onToggleDemoMode,
   onToggleSound,
 }: ControlBarProps) {
   const isCustomCardCount = cardsPerPlayer !== variation.defaultCardsPerPlayer;
@@ -141,6 +147,33 @@ export function ControlBar({
           >
             <Shuffle className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
             <span>Deal New Hand</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleDemoMode}
+            title={
+              isDemoMode
+                ? 'Exit live rules Demo Mode'
+                : 'Watch a step-by-step live Demo following this game’s rules'
+            }
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              isDemoMode
+                ? 'border-emerald-300/65 bg-emerald-500/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
+                : 'border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/22 hover:border-emerald-300/55 text-emerald-200'
+            }`}
+          >
+            {isDemoMode ? (
+              <>
+                <Square className="w-3 h-3 fill-emerald-200 text-emerald-200" />
+                <span>Stop Demo</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-emerald-300 text-emerald-300" />
+                <span>Demo</span>
+              </>
+            )}
           </button>
 
           <button

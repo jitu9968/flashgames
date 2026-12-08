@@ -12,6 +12,10 @@ interface CardTableProps {
   onTogglePlayerReveal: (playerId: string) => void;
   onSwapCard: (playerId: string, cardId: string) => void;
   onSelectDealerWildRank: (rank: Rank) => void;
+  isDemoMode?: boolean;
+  hideOpenJoker?: boolean;
+  hideCommunityCards?: boolean;
+  activeSeatId?: string | null;
 }
 
 interface SeatCoords {
@@ -116,6 +120,8 @@ interface PlayerSeatProps {
   onToggleReveal: (playerId: string) => void;
   onSwapCard: (playerId: string, cardId: string) => void;
   compactMobile?: boolean;
+  isDemoMode?: boolean;
+  isSpotlight?: boolean;
 }
 
 function PlayerSeat({
@@ -127,12 +133,15 @@ function PlayerSeat({
   onToggleReveal,
   onSwapCard,
   compactMobile = false,
+  isDemoMode = false,
+  isSpotlight = false,
 }: PlayerSeatProps) {
   const showWinnerCrown = allRevealed && player.isWinner;
   const maxSwaps = deal.variation.maxSwaps ?? (deal.variation.supportsCardSwap ? 1 : 0);
   const usedSwaps = player.swapCount ?? (player.swappedCardOnce ? 1 : 0);
   const swapsLeft = Math.max(0, maxSwaps - usedSwaps);
   const canSwapCards =
+    !isDemoMode &&
     player.isHuman &&
     deal.variation.supportsCardSwap &&
     swapsLeft > 0 &&
@@ -264,9 +273,11 @@ function PlayerSeat({
         className={`group flex flex-col items-center rounded-xl px-2.5 py-1.5 backdrop-blur-md transition-all cursor-pointer border ${
           showWinnerCrown
             ? 'bg-gradient-to-b from-amber-950/90 to-[#14291f]/95 border-amber-300/75 winner-seat-glow'
-            : player.isHuman
-              ? 'bg-[#091c15]/92 border-amber-400/45 shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:border-amber-300/70'
-              : 'bg-[#071611]/88 border-emerald-400/20 shadow-[0_6px_16px_rgba(0,0,0,0.4)] hover:border-amber-300/45'
+            : isSpotlight
+              ? 'bg-[#0e2a1f]/95 border-amber-300/85 ring-2 ring-amber-300/45 shadow-[0_0_24px_rgba(245,208,122,0.45)] scale-105'
+              : player.isHuman
+                ? 'bg-[#091c15]/92 border-amber-400/45 shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:border-amber-300/70'
+                : 'bg-[#071611]/88 border-emerald-400/20 shadow-[0_6px_16px_rgba(0,0,0,0.4)] hover:border-amber-300/45'
         }`}
       >
         <div className="flex items-center gap-1.5">
@@ -324,6 +335,10 @@ export function CardTable({
   onTogglePlayerReveal,
   onSwapCard,
   onSelectDealerWildRank,
+  isDemoMode = false,
+  hideOpenJoker = false,
+  hideCommunityCards = false,
+  activeSeatId = null,
 }: CardTableProps) {
   const playerCount = deal.players.length;
   const seatCoords = SEAT_LAYOUTS[playerCount] ?? SEAT_LAYOUTS[4];
@@ -430,7 +445,7 @@ export function CardTable({
                 <PlayingCard
                   key={`joker-${dealCounter}-${oj.id}`}
                   card={oj}
-                  faceUp
+                  faceUp={!hideOpenJoker}
                   size={deal.communityCards.length >= 3 ? 'sm' : 'md'}
                   animateDeal
                   dealDelayMs={120}
@@ -438,7 +453,9 @@ export function CardTable({
               </div>
               <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap max-w-[260px] truncate">
                 <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
-                <span className="truncate">{badgeText}</span>
+                <span className="truncate">
+                  {hideOpenJoker ? 'Center Card · Flipping Next' : badgeText}
+                </span>
               </div>
             </div>
           );
@@ -488,14 +505,14 @@ export function CardTable({
                 {deal.communityCards.map((card, idx) => {
                   const usedByWinner = winnerBestIds.has(card.id);
                   const usedByHuman = humanBestIds.has(card.id);
-                  const highlighted = usedByWinner || usedByHuman;
-                  const sharedWild = isBoardWild(card);
+                  const highlighted = !hideCommunityCards && (usedByWinner || usedByHuman);
+                  const sharedWild = !hideCommunityCards && !hideOpenJoker && isBoardWild(card);
 
                   return (
                     <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
                       <PlayingCard
                         card={card}
-                        faceUp
+                        faceUp={!hideCommunityCards}
                         size={deal.communityCards.length >= 4 ? 'xs' : 'sm'}
                         isExampleWild={sharedWild}
                         exampleWildLabel={sharedWild ? 'WILD' : undefined}
@@ -503,15 +520,17 @@ export function CardTable({
                         animateDeal
                         dealDelayMs={140 + idx * 60}
                         title={
-                          sharedWild
-                            ? 'Shared board card is Wild for everyone!'
-                            : usedByWinner && usedByHuman
-                              ? 'Shared card used in both Your hand and the Winning hand!'
-                              : usedByWinner
-                                ? 'Shared card used in the Winning hand'
-                                : usedByHuman
-                                  ? 'Shared card used in Your best 3-card hand'
-                                  : 'Shared community card'
+                          hideCommunityCards
+                            ? 'Shared board card (face down)'
+                            : sharedWild
+                              ? 'Shared board card is Wild for everyone!'
+                              : usedByWinner && usedByHuman
+                                ? 'Shared card used in both Your hand and the Winning hand!'
+                                : usedByWinner
+                                  ? 'Shared card used in the Winning hand'
+                                  : usedByHuman
+                                    ? 'Shared card used in Your best 3-card hand'
+                                    : 'Shared community card'
                         }
                       />
                     </div>
@@ -519,7 +538,7 @@ export function CardTable({
                 })}
               </div>
               <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200/85 text-center">
-                {boardCaption}
+                {hideCommunityCards ? 'Shared Board · Revealing Next' : boardCaption}
               </span>
             </div>
           );
@@ -598,6 +617,8 @@ export function CardTable({
                 playerCount={playerCount}
                 onToggleReveal={onTogglePlayerReveal}
                 onSwapCard={onSwapCard}
+                isDemoMode={isDemoMode}
+                isSpotlight={activeSeatId === player.id}
               />
             </div>
           );
@@ -621,6 +642,8 @@ export function CardTable({
               onToggleReveal={onTogglePlayerReveal}
               onSwapCard={onSwapCard}
               compactMobile
+              isDemoMode={isDemoMode}
+              isSpotlight={activeSeatId === humanPlayer.id}
             />
           )}
 
@@ -639,6 +662,8 @@ export function CardTable({
                   onToggleReveal={onTogglePlayerReveal}
                   onSwapCard={onSwapCard}
                   compactMobile
+                  isDemoMode={isDemoMode}
+                  isSpotlight={activeSeatId === player.id}
                 />
               ))}
           </div>

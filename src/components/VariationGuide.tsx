@@ -1,4 +1,4 @@
-import { BookOpen, Lightbulb, Sparkles, Trophy, X } from 'lucide-react';
+import { BookOpen, Lightbulb, Play, Sparkles, Trophy, X } from 'lucide-react';
 import type { DifficultyLevel, VariationDefinition } from '../engine';
 import { PlayingCard } from './PlayingCard';
 
@@ -6,6 +6,7 @@ interface VariationGuideProps {
   variation: VariationDefinition;
   compact?: boolean;
   onClose?: () => void;
+  onStartDemo?: () => void;
 }
 
 const DIFFICULTY_BADGE: Record<DifficultyLevel, string> = {
@@ -22,7 +23,12 @@ const CATEGORY_LABEL: Record<VariationDefinition['category'], string> = {
   community: 'Community',
 };
 
-export function VariationGuide({ variation, compact = false, onClose }: VariationGuideProps) {
+export function VariationGuide({
+  variation,
+  compact = false,
+  onClose,
+  onStartDemo,
+}: VariationGuideProps) {
   return (
     <section
       aria-label={`How to Play ${variation.name}`}
@@ -86,9 +92,21 @@ export function VariationGuide({ variation, compact = false, onClose }: Variatio
       >
         {/* Plain English Tagline */}
         <div className="rounded-xl bg-black/25 border border-emerald-400/12 px-3 py-2.5">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-300/90">
-            <BookOpen className="w-3 h-3" />
-            <span>In Plain English</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-300/90">
+              <BookOpen className="w-3 h-3" />
+              <span>In Plain English</span>
+            </div>
+            {onStartDemo && (
+              <button
+                type="button"
+                onClick={onStartDemo}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-2.5 h-2.5 fill-emerald-200" />
+                <span>Watch Demo</span>
+              </button>
+            )}
           </div>
           <p className="mt-1 text-xs sm:text-[13px] text-emerald-50/92 leading-relaxed">
             {variation.tagline}

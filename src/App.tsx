@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Crown,
@@ -12,6 +12,7 @@ import {
 import {
   HAND_RANK_GUIDE,
   VARIATIONS,
+  createDemoSession,
   dealGame,
   getDeckCapacityInfo,
   getVariationById,
@@ -20,9 +21,18 @@ import {
   swapPlayerCard,
   togglePlayerReveal,
 } from './engine';
-import type { DealResult, DifficultyLevel, Rank, VariationDefinition } from './engine';
+import type {
+  DealResult,
+  DemoSession,
+  DemoSoundCue,
+  DifficultyLevel,
+  Rank,
+  VariationDefinition,
+} from './engine';
 import { CardTable } from './components/CardTable';
 import { ControlBar } from './components/ControlBar';
+import { DemoModeBar } from './components/DemoModeBar';
+import type { DemoSpeed } from './components/DemoModeBar';
 import { HandRankingsModal } from './components/HandRankingsModal';
 import { VariationGuide } from './components/VariationGuide';
 import { VariationSidebar } from './components/VariationSidebar';
@@ -39,6 +49,12 @@ const HEADER_DIFFICULTY_PILL: Record<DifficultyLevel, string> = {
   Beginner: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
   Medium: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
   Complex: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+};
+
+const DEMO_SPEED_MS: Record<DemoSpeed, number> = {
+  slow: 4500,
+  normal: 2800,
+  fast: 1600,
 };
 
 function safeDeal(
@@ -81,6 +97,12 @@ export default function App() {
   // Mobile segmented tab ('table' | 'rules') so users switch instantly without scrolling!
   const [mobileTab, setMobileTab] = useState<'table' | 'rules'>('table');
 
+  // Interactive Rules-Driven Demo Mode state
+  const [demoSession, setDemoSession] = useState<DemoSession | null>(null);
+  const [demoStepIndex, setDemoStepIndex] = useState<number>(0);
+  const [demoPlaying, setDemoPlaying] = useState<boolean>(false);
+  const [demoSpeed, setDemoSpeed] = useState<DemoSpeed>('normal');
+
   const [deal, setDeal] = useState<DealResult | null>(() =>
     safeDeal(
       initialVariation?.id ?? 'classic',
@@ -104,19 +126,150 @@ export default function App() {
     [variationId, playerCount, cardsPerPlayer]
   );
 
-  const allRevealed = useMemo(
-    () => (deal ? deal.players.every((p) => p.revealed) : false),
-    [deal]
+  const activeDemoStep = demoSession ? (demoSession.steps[demoStepIndex] ?? null) : null;
+  const displayedDeal = activeDemoStep ? activeDemoStep.dealSnapshot : deal;
+  const isDemoMode = Boolean(activeDemoStep);
+
+  const allRevealed = useMemo(() => {
+    if (activeDemoStep) {
+      return activeDemoStep.kind === 'showdown';
+    }
+    return deal ? deal.players.every((p) => p.revealed) : false;
+  }, [activeDemoStep, deal]);
+
+  const playDemoCue = useCallback(
+    (cue: DemoSoundCue, seats: number) => {
+      switch (cue) {
+        case 'deal':
+          playDealSound(soundEnabled, Math.min(8, seats + 2));
+          break;
+        case 'flip':
+          playFlipSound(soundEnabled);
+          break;
+        case 'swap':
+          playSwapSound(soundEnabled);
+          break;
+        case 'win':
+          playWinChime(soundEnabled);
+          break;
+        case 'click':
+        default:
+          playSoftClick(soundEnabled);
+          break;
+      }
+    },
+    [soundEnabled]
   );
+
+  const startDemoFor = useCallback(
+    (nextVarId: string, nextPlayers: number, nextCards: number, nextWildRank: Rank) => {
+      const session = createDemoSession({
+        variationId: nextVarId,
+        playerCount: nextPlayers,
+        cardsPerPlayer: nextCards,
+        dealerWildRank: nextWildRank,
+      });
+      setDemoSession(session);
+      setDemoStepIndex(0);
+      setDemoPlaying(true);
+      setDealCounter((c) => c + 1);
+      setMobileTab('table');
+      setTabletRulesOpen(false);
+      playDemoCue('deal', nextPlayers);
+    },
+    [playDemoCue]
+  );
+
+  const handleExitDemo = useCallback(() => {
+    if (demoSession) {
+      const finalStep = demoSession.steps[demoSession.steps.length - 1];
+      if (finalStep) {
+        setDeal(finalStep.dealSnapshot);
+      }
+    }
+    setDemoSession(null);
+    setDemoStepIndex(0);
+    setDemoPlaying(false);
+    playSoftClick(soundEnabled);
+  }, [demoSession, soundEnabled]);
+
+  const handleToggleDemoMode = useCallback(() => {
+    if (demoSession) {
+      handleExitDemo();
+    } else {
+      startDemoFor(variationId, playerCount, cardsPerPlayer, dealerWildRank);
+    }
+  }, [cardsPerPlayer, dealerWildRank, demoSession, handleExitDemo, playerCount, startDemoFor, variationId]);
+
+  const goToDemoStep = useCallback(
+    (nextIdx: number, pauseAuto = false) => {
+      if (!demoSession) return;
+      const clamped = Math.max(0, Math.min(demoSession.steps.length - 1, nextIdx));
+      setDemoStepIndex(clamped);
+      if (pauseAuto || clamped === demoSession.steps.length - 1) {
+        setDemoPlaying(false);
+      }
+      const step = demoSession.steps[clamped];
+      if (step) {
+        playDemoCue(step.soundCue, step.dealSnapshot.players.length);
+      }
+    },
+    [demoSession, playDemoCue]
+  );
+
+  const handleDemoNext = useCallback(() => {
+    goToDemoStep(demoStepIndex + 1, true);
+  }, [demoStepIndex, goToDemoStep]);
+
+  const handleDemoPrev = useCallback(() => {
+    goToDemoStep(demoStepIndex - 1, true);
+  }, [demoStepIndex, goToDemoStep]);
+
+  const handleDemoRestart = useCallback(() => {
+    if (!demoSession) return;
+    setDemoStepIndex(0);
+    setDemoPlaying(true);
+    setDealCounter((c) => c + 1);
+    playDemoCue('deal', playerCount);
+  }, [demoSession, playDemoCue, playerCount]);
+
+  const handleCycleDemoSpeed = useCallback(() => {
+    setDemoSpeed((prev) => (prev === 'normal' ? 'fast' : prev === 'fast' ? 'slow' : 'normal'));
+    playSoftClick(soundEnabled);
+  }, [soundEnabled]);
+
+  // Auto-advance timer when Demo Mode is playing
+  useEffect(() => {
+    if (!demoSession || !demoPlaying) return;
+    if (demoStepIndex >= demoSession.steps.length - 1) return;
+
+    const timer = window.setTimeout(() => {
+      const nextIdx = demoStepIndex + 1;
+      setDemoStepIndex(nextIdx);
+      const nextStep = demoSession.steps[nextIdx];
+      if (nextStep) {
+        playDemoCue(nextStep.soundCue, nextStep.dealSnapshot.players.length);
+      }
+      if (nextIdx >= demoSession.steps.length - 1) {
+        setDemoPlaying(false);
+      }
+    }, DEMO_SPEED_MS[demoSpeed]);
+
+    return () => window.clearTimeout(timer);
+  }, [demoPlaying, demoSession, demoSpeed, demoStepIndex, playDemoCue]);
 
   const triggerDeal = useCallback(
     (nextVarId: string, nextPlayers: number, nextCards: number, nextWildRank: Rank) => {
+      if (demoSession) {
+        startDemoFor(nextVarId, nextPlayers, nextCards, nextWildRank);
+        return;
+      }
       const nextDeal = safeDeal(nextVarId, nextPlayers, nextCards, nextWildRank);
       setDeal(nextDeal);
       setDealCounter((c) => c + 1);
       playDealSound(soundEnabled, Math.min(8, nextPlayers + 2));
     },
-    [soundEnabled]
+    [demoSession, soundEnabled, startDemoFor]
   );
 
   const handleSelectVariation = useCallback(
@@ -154,6 +307,10 @@ export default function App() {
   }, [cardsPerPlayer, dealerWildRank, playerCount, triggerDeal, variationId]);
 
   const handleToggleRevealAll = useCallback(() => {
+    if (demoSession) {
+      goToDemoStep(demoSession.steps.length - 1, true);
+      return;
+    }
     if (!deal) return;
     const nextReveal = !allRevealed;
     setDeal(setAllRevealed(deal, nextReveal));
@@ -162,16 +319,21 @@ export default function App() {
     } else {
       playFlipSound(soundEnabled);
     }
-  }, [allRevealed, deal, soundEnabled]);
+  }, [allRevealed, deal, demoSession, goToDemoStep, soundEnabled]);
 
   const handleRevealAll = useCallback(() => {
+    if (demoSession) {
+      goToDemoStep(demoSession.steps.length - 1, true);
+      return;
+    }
     if (!deal) return;
     setDeal(setAllRevealed(deal, true));
     playWinChime(soundEnabled);
-  }, [deal, soundEnabled]);
+  }, [deal, demoSession, goToDemoStep, soundEnabled]);
 
   const handleTogglePlayerReveal = useCallback(
     (playerId: string) => {
+      if (demoSession) return;
       if (!deal) return;
       const updated = togglePlayerReveal(deal, playerId);
       setDeal(updated);
@@ -182,11 +344,12 @@ export default function App() {
         playFlipSound(soundEnabled);
       }
     },
-    [allRevealed, deal, soundEnabled]
+    [allRevealed, deal, demoSession, soundEnabled]
   );
 
   const handleSwapCard = useCallback(
     (playerId: string, cardId: string) => {
+      if (demoSession) return;
       if (!deal) return;
       try {
         const updated = swapPlayerCard(deal, playerId, cardId);
@@ -196,13 +359,14 @@ export default function App() {
         // Ignore if engine cannot swap
       }
     },
-    [deal, soundEnabled]
+    [deal, demoSession, soundEnabled]
   );
 
   const handleSelectDealerWildRank = useCallback(
     (rank: Rank) => {
       setDealerWildRankState(rank);
       playSoftClick(soundEnabled);
+      if (demoSession) return;
       if (!deal) return;
       try {
         const updated = setDealerWildRank(deal, rank);
@@ -211,7 +375,7 @@ export default function App() {
         // Ignore if engine stub
       }
     },
-    [deal, soundEnabled]
+    [deal, demoSession, soundEnabled]
   );
 
   const handleOpenRules = useCallback(() => {
@@ -412,7 +576,7 @@ export default function App() {
         />
 
         <main className="flex-1 min-w-0 px-3 py-2.5 sm:px-4 sm:py-3 space-y-2.5">
-          {!activeVariation || !deal ? (
+          {!activeVariation || !displayedDeal ? (
             <div className="rounded-3xl border border-amber-400/25 bg-[#0a1d17]/90 p-10 text-center max-w-xl mx-auto my-12 shadow-2xl">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 mb-4">
                 <Sparkles className="w-7 h-7" />
@@ -428,7 +592,12 @@ export default function App() {
             <>
               {/* MOBILE RULES TAB VIEW (< md when mobileTab === 'rules') */}
               <div className={mobileTab === 'rules' ? 'md:hidden' : 'hidden'}>
-                <VariationGuide variation={activeVariation} />
+                <VariationGuide
+                  variation={activeVariation}
+                  onStartDemo={() =>
+                    startDemoFor(variationId, playerCount, cardsPerPlayer, dealerWildRank)
+                  }
+                />
               </div>
 
               {/* MAIN TABLE VIEW (always visible on md+, or on mobile when mobileTab === 'table') */}
@@ -463,27 +632,53 @@ export default function App() {
                   deckInfo={deckInfo}
                   allRevealed={allRevealed}
                   soundEnabled={soundEnabled}
+                  isDemoMode={isDemoMode}
                   onPlayerCountChange={handlePlayerCountChange}
                   onCardsPerPlayerChange={handleCardsPerPlayerChange}
                   onDealNewHand={handleDealNewHand}
                   onToggleRevealAll={handleToggleRevealAll}
+                  onToggleDemoMode={handleToggleDemoMode}
                   onToggleSound={() => setSoundEnabled((prev) => !prev)}
                 />
 
+                {/* 1B. Interactive Rules-Driven Demo Walkthrough Banner */}
+                {demoSession && activeDemoStep && (
+                  <DemoModeBar
+                    session={demoSession}
+                    stepIndex={demoStepIndex}
+                    isPlaying={demoPlaying}
+                    speed={demoSpeed}
+                    onPrev={handleDemoPrev}
+                    onNext={handleDemoNext}
+                    onJumpTo={(idx) => goToDemoStep(idx, true)}
+                    onTogglePlay={() => setDemoPlaying((prev) => !prev)}
+                    onCycleSpeed={handleCycleDemoSpeed}
+                    onRestart={handleDemoRestart}
+                    onNewDemo={() =>
+                      startDemoFor(variationId, playerCount, cardsPerPlayer, dealerWildRank)
+                    }
+                    onExit={handleExitDemo}
+                  />
+                )}
+
                 {/* 2. Luxury Oval Felt Card Table (2-8 Seats) */}
                 <CardTable
-                  deal={deal}
+                  deal={displayedDeal}
                   dealCounter={dealCounter}
                   allRevealed={allRevealed}
                   onDealNewHand={handleDealNewHand}
                   onTogglePlayerReveal={handleTogglePlayerReveal}
                   onSwapCard={handleSwapCard}
                   onSelectDealerWildRank={handleSelectDealerWildRank}
+                  isDemoMode={isDemoMode}
+                  hideOpenJoker={activeDemoStep?.hideOpenJoker ?? false}
+                  hideCommunityCards={activeDemoStep?.hideCommunityCards ?? false}
+                  activeSeatId={activeDemoStep?.activeSeatId ?? null}
                 />
 
                 {/* 3. Plain-English Winner Verdict & All-Hands Comparison */}
                 <WinnerVerdictBar
-                  deal={deal}
+                  deal={displayedDeal}
                   allRevealed={allRevealed}
                   onRevealAll={handleRevealAll}
                 />
@@ -502,6 +697,9 @@ export default function App() {
               variation={activeVariation}
               compact
               onClose={() => setDesktopRulesOpen(false)}
+              onStartDemo={() =>
+                startDemoFor(variationId, playerCount, cardsPerPlayer, dealerWildRank)
+              }
             />
           </aside>
         )}
@@ -523,6 +721,9 @@ export default function App() {
               variation={activeVariation}
               compact
               onClose={() => setTabletRulesOpen(false)}
+              onStartDemo={() =>
+                startDemoFor(variationId, playerCount, cardsPerPlayer, dealerWildRank)
+              }
             />
           </aside>
         </div>

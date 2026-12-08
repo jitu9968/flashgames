@@ -24,3 +24,5 @@ export {
   togglePlayerReveal,
   setAllRevealed,
 } from './game';
+export { createDemoSession } from './demo';
+export type { DemoSession, DemoStep, DemoStepKind, DemoSoundCue } from './demo';
