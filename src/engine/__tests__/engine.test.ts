@@ -8,6 +8,7 @@ import {
   getNeighborRanks,
   getVariationById,
   HAND_RANK_GUIDE,
+  POKER_HAND_RANK_GUIDE,
   setAllRevealed,
   setDealerWildRank,
   swapPlayerCard,
@@ -100,7 +101,7 @@ describe('Variations & Hand Rank Guide Catalog', () => {
     expect(counts.Complex).toBe(60);
   });
 
-  it('defines the 6-tier HAND_RANK_GUIDE in strict descending strength order', () => {
+  it('defines the 6-tier HAND_RANK_GUIDE in strict descending strength order without duplicate words', () => {
     expect(HAND_RANK_GUIDE).toHaveLength(6);
     expect(HAND_RANK_GUIDE.map((item) => item.rankOrder)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(HAND_RANK_GUIDE.map((item) => item.category)).toEqual([
@@ -111,6 +112,41 @@ describe('Variations & Hand Rank Guide Catalog', () => {
       'pair',
       'high-card',
     ]);
+    for (const item of HAND_RANK_GUIDE) {
+      expect(item.exampleCards).toHaveLength(3);
+      const nameWords = new Set(item.name.toLowerCase().split(/\W+/).filter(Boolean));
+      const altWords = item.alternateNames.toLowerCase().split(/\W+/).filter(Boolean);
+      for (const word of altWords) {
+        expect(nameWords.has(word)).toBe(false);
+      }
+    }
+  });
+
+  it('defines the 10-tier POKER_HAND_RANK_GUIDE in strict descending strength order with 5-card examples and no duplicate words', () => {
+    expect(POKER_HAND_RANK_GUIDE).toHaveLength(10);
+    expect(POKER_HAND_RANK_GUIDE.map((item) => item.rankOrder)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
+    expect(POKER_HAND_RANK_GUIDE.map((item) => item.category)).toEqual([
+      'royal-flush',
+      'straight-flush',
+      'four-of-a-kind',
+      'full-house',
+      'flush',
+      'straight',
+      'three-of-a-kind',
+      'two-pair',
+      'one-pair',
+      'high-card',
+    ]);
+    for (const item of POKER_HAND_RANK_GUIDE) {
+      expect(item.exampleCards).toHaveLength(5);
+      const nameWords = new Set(item.name.toLowerCase().split(/\W+/).filter(Boolean));
+      const altWords = item.alternateNames.toLowerCase().split(/\W+/).filter(Boolean);
+      for (const word of altWords) {
+        expect(nameWords.has(word)).toBe(false);
+      }
+    }
   });
 });
 

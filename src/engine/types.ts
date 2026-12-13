@@ -203,9 +203,31 @@ export interface DeckCapacityInfo {
   usesDoubleDeck: boolean;
 }
 
+export type PokerHandCategory =
+  | 'royal-flush'
+  | 'straight-flush'
+  | 'four-of-a-kind'
+  | 'full-house'
+  | 'flush'
+  | 'straight'
+  | 'three-of-a-kind'
+  | 'two-pair'
+  | 'one-pair'
+  | 'high-card';
+
 export interface HandRankGuideItem {
   rankOrder: number;
   category: HandCategory;
+  name: string;
+  alternateNames: string;
+  simpleRule: string;
+  probabilityHint: string;
+  exampleCards: ExampleCardSpec[];
+}
+
+export interface PokerHandRankGuideItem {
+  rankOrder: number;
+  category: PokerHandCategory;
   name: string;
   alternateNames: string;
   simpleRule: string;

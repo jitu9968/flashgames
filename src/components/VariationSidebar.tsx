@@ -24,7 +24,7 @@ const DIFFICULTY_TABS: {
   },
   {
     id: 'Beginner',
-    label: 'Beginners',
+    label: 'Beginner',
     activeClass:
       'bg-emerald-500/22 border-emerald-400/65 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.2)]',
     dotClass: 'bg-emerald-400',
@@ -45,8 +45,7 @@ const DIFFICULTY_TABS: {
   },
 ];
 
-const STYLE_CHIPS: { id: 'all' | VariationCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
+const STYLE_CHIPS: { id: VariationCategory; label: string }[] = [
   { id: 'wildcards', label: 'Wilds' },
   { id: 'twist', label: 'Twists' },
   { id: 'multi-card', label: 'Multi' },
@@ -58,24 +57,21 @@ const DIFFICULTY_ORDER: DifficultyLevel[] = ['Beginner', 'Medium', 'Complex'];
 
 const DIFFICULTY_SECTION_META: Record<
   DifficultyLevel,
-  { title: string; dotClass: string; badgeClass: string; headerBorder: string }
+  { title: string; dotClass: string; headerBorder: string }
 > = {
   Beginner: {
-    title: 'Beginners',
+    title: 'Beginner',
     dotClass: 'bg-emerald-400',
-    badgeClass: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35',
     headerBorder: 'border-emerald-400/20',
   },
   Medium: {
     title: 'Medium',
     dotClass: 'bg-amber-400',
-    badgeClass: 'bg-amber-500/15 text-amber-200 border-amber-400/35',
     headerBorder: 'border-amber-400/20',
   },
   Complex: {
     title: 'Complex',
     dotClass: 'bg-rose-400',
-    badgeClass: 'bg-rose-500/15 text-rose-200 border-rose-400/35',
     headerBorder: 'border-rose-400/20',
   },
 };
@@ -233,19 +229,20 @@ export function VariationSidebar({
           })}
         </div>
 
-        {/* Secondary Compact Style Chips */}
-        <div className="flex items-center gap-1 mt-2 overflow-x-auto no-scrollbar pb-0.5">
+        {/* Secondary Compact Style Toggle Chips (click again to clear) */}
+        <div className="flex items-center flex-wrap gap-1 mt-2">
           {STYLE_CHIPS.map((chip) => {
             const active = styleFilter === chip.id;
             return (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => setStyleFilter(chip.id)}
-                className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer border ${
+                aria-pressed={active}
+                onClick={() => setStyleFilter(active ? 'all' : chip.id)}
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer border ${
                   active
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
-                    : 'bg-transparent border-white/8 text-emerald-200/55 hover:text-emerald-100 hover:border-white/20'
+                    ? 'bg-emerald-500/22 border-emerald-400/55 text-emerald-100'
+                    : 'bg-transparent border-white/10 text-emerald-200/60 hover:text-emerald-100 hover:border-white/25'
                 }`}
               >
                 {chip.label}
@@ -343,14 +340,11 @@ export function VariationSidebar({
                             </p>
 
                             <div className="mt-1 flex items-center gap-1 flex-wrap">
-                              <span
-                                className={`rounded-full border px-1.5 text-[9px] font-semibold leading-4 ${meta.badgeClass}`}
-                              >
-                                {variation.difficulty}
-                              </span>
-                              <span className="rounded-full bg-white/[0.05] border border-white/10 px-1.5 text-[9px] font-medium text-emerald-100/70 leading-4">
-                                {CATEGORY_LABELS[variation.category]}
-                              </span>
+                              {!(variation.category === 'community' && variation.communityCardCount > 0) && (
+                                <span className="rounded-full bg-white/[0.05] border border-white/10 px-1.5 text-[9px] font-medium text-emerald-100/70 leading-4">
+                                  {CATEGORY_LABELS[variation.category]}
+                                </span>
+                              )}
                               {variation.communityCardCount > 0 && (
                                 <span className="rounded-full bg-teal-500/15 border border-teal-400/25 px-1.5 text-[9px] font-semibold text-teal-200 leading-4">
                                   +{variation.communityCardCount} Board
@@ -381,7 +375,7 @@ export function VariationSidebar({
       {/* Desktop Permanent Left Sidebar (lg+) */}
       <aside
         aria-label="Game Variations Explorer"
-        className="hidden lg:block w-[272px] 2xl:w-[292px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
+        className="hidden lg:block w-[252px] 2xl:w-[276px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
       >
         {sidebarBody}
       </aside>
@@ -396,7 +390,7 @@ export function VariationSidebar({
           />
           <aside
             aria-label="Game Variations Explorer"
-            className="relative z-10 w-[300px] max-w-[88vw] h-full shadow-2xl"
+            className="relative z-10 w-[292px] max-w-[85vw] h-full shadow-2xl"
           >
             {sidebarBody}
           </aside>

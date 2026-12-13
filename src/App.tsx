@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  ChevronRight,
   Crown,
   Info,
   LayoutGrid,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   HAND_RANK_GUIDE,
+  POKER_HAND_RANK_GUIDE,
   VARIATIONS,
   createDemoSession,
   dealGame,
@@ -389,12 +391,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* SLEEK COMPACT TOP HEADER (56px) */}
       <header className="sticky top-0 z-40 border-b border-amber-400/18 bg-[#071410]/94 backdrop-blur-md">
-        <div className="max-w-[1800px] mx-auto px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2.5">
+        <div className="max-w-[1800px] mx-auto px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2">
           {/* Left: Drawer Toggle (< lg) + Brand */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
@@ -402,7 +404,7 @@ export default function App() {
             >
               <LayoutGrid className="w-4 h-4 text-amber-300" />
               <span>Games</span>
-              <span className="rounded-full bg-amber-400/20 px-1.5 text-[10px] tabular-nums">
+              <span className="hidden sm:inline rounded-full bg-amber-400/20 px-1.5 text-[10px] tabular-nums">
                 {VARIATIONS.length}
               </span>
             </button>
@@ -422,7 +424,7 @@ export default function App() {
                   </span>
                 </h1>
                 <p className="hidden sm:block text-[10px] text-emerald-200/60 leading-none mt-0.5">
-                  {VARIATIONS.length} Teen Patti &amp; Flash Games
+                  Teen Patti &amp; Flash
                 </p>
               </div>
             </div>
@@ -433,7 +435,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="hidden md:inline-flex lg:pointer-events-none items-center gap-1.5 rounded-full bg-emerald-950/75 border border-amber-400/25 px-3 py-1 text-xs font-semibold text-amber-100 min-w-0 max-w-[440px] xl:max-w-[560px]"
+              className="hidden md:inline-flex lg:pointer-events-none items-center gap-1.5 rounded-full bg-emerald-950/75 border border-amber-400/25 px-3 py-1 text-xs font-semibold text-amber-100 min-w-0 max-w-[380px] xl:max-w-[500px]"
             >
               <span className="text-sm leading-none shrink-0" aria-hidden="true">
                 {activeVariation.icon}
@@ -459,7 +461,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDesktopRulesOpen((prev) => !prev)}
-              title={desktopRulesOpen ? 'Hide side-by-side Rules panel' : 'Show side-by-side Rules panel'}
+              aria-pressed={desktopRulesOpen}
+              title={desktopRulesOpen ? 'Hide Rules panel' : 'Show Rules panel'}
               className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 desktopRulesOpen
                   ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-100'
@@ -471,7 +474,7 @@ export default function App() {
               ) : (
                 <PanelRightOpen className="w-3.5 h-3.5 text-amber-300" />
               )}
-              <span>{desktopRulesOpen ? 'Hide Rules' : 'Show Rules'}</span>
+              <span>Rules</span>
             </button>
 
             {/* Tablet (md..xl) Rules Slide-Over Trigger */}
@@ -491,7 +494,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-gradient-to-b from-amber-400/18 to-amber-500/8 hover:from-amber-400/28 hover:to-amber-500/15 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-200 shadow-[0_2px_10px_rgba(229,184,92,0.12)] transition-all cursor-pointer whitespace-nowrap"
             >
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
-              <span className="hidden sm:inline">Hand Rankings</span>
+              <span className="hidden sm:inline">Rankings</span>
               <span className="sm:hidden">Ranks</span>
             </button>
           </div>
@@ -602,9 +605,11 @@ export default function App() {
 
               {/* MAIN TABLE VIEW (always visible on md+, or on mobile when mobileTab === 'table') */}
               <div className={mobileTab === 'rules' ? 'hidden md:block space-y-2.5' : 'space-y-2.5'}>
-                {/* Compact 1-Line Quick Rule Strip (visible when desktop right panel is closed, or on tablet/mobile) */}
-                <div
-                  className={`rounded-xl border border-emerald-400/15 bg-black/25 px-3 py-1.5 flex items-center justify-between gap-2 ${
+                {/* Compact 1-Line Tagline Strip (md+ only when rules sidebar is hidden; mobile already has sticky Table|Rules bar) */}
+                <button
+                  type="button"
+                  onClick={handleOpenRules}
+                  className={`hidden md:flex w-full text-left rounded-xl border border-emerald-400/15 bg-black/25 hover:bg-black/35 hover:border-amber-400/25 px-3 py-1.5 items-center justify-between gap-2 transition-colors cursor-pointer ${
                     desktopRulesOpen ? 'xl:hidden' : ''
                   }`}
                 >
@@ -614,15 +619,11 @@ export default function App() {
                       {activeVariation.tagline}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleOpenRules}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 px-2 py-0.5 text-[10.5px] font-bold text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <BookOpen className="w-3 h-3" />
-                    <span>Full Rules</span>
-                  </button>
-                </div>
+                  <span className="shrink-0 inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-amber-200/85 whitespace-nowrap">
+                    <span>Guide</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
 
                 {/* 1. Compact Sliders & Action Controls */}
                 <ControlBar
@@ -687,11 +688,11 @@ export default function App() {
           )}
         </main>
 
-        {/* DESKTOP RIGHT PINNED RULES INSPECTOR (xl+, ZERO SCROLL NEEDED!) */}
+        {/* DESKTOP RIGHT PINNED RULES INSPECTOR (xl+) */}
         {activeVariation && desktopRulesOpen && (
           <aside
             aria-label="Active Game Rules and Example"
-            className="hidden xl:block w-[310px] 2xl:w-[345px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
+            className="hidden xl:block w-[292px] 2xl:w-[330px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
           >
             <VariationGuide
               variation={activeVariation}
@@ -732,7 +733,8 @@ export default function App() {
       {/* Hand Rankings Reference Modal */}
       <HandRankingsModal
         open={showHandRankings}
-        items={HAND_RANK_GUIDE}
+        flashItems={HAND_RANK_GUIDE}
+        pokerItems={POKER_HAND_RANK_GUIDE}
         onClose={() => setShowHandRankings(false)}
       />
     </div>

@@ -25,53 +25,53 @@ interface SeatCoords {
 
 const SEAT_LAYOUTS: Record<number, SeatCoords[]> = {
   2: [
-    { x: 50, y: 87 },
-    { x: 50, y: 12 },
+    { x: 50, y: 83 },
+    { x: 50, y: 15 },
   ],
   3: [
-    { x: 50, y: 87 },
-    { x: 18, y: 23 },
-    { x: 82, y: 23 },
+    { x: 50, y: 83 },
+    { x: 18, y: 24 },
+    { x: 82, y: 24 },
   ],
   4: [
-    { x: 50, y: 87 },
-    { x: 12, y: 49 },
-    { x: 50, y: 11 },
-    { x: 88, y: 49 },
+    { x: 50, y: 83 },
+    { x: 13, y: 49 },
+    { x: 50, y: 14 },
+    { x: 87, y: 49 },
   ],
   5: [
-    { x: 50, y: 88 },
-    { x: 12, y: 57 },
-    { x: 25, y: 13 },
-    { x: 75, y: 13 },
-    { x: 88, y: 57 },
+    { x: 50, y: 84 },
+    { x: 13, y: 56 },
+    { x: 25, y: 15 },
+    { x: 75, y: 15 },
+    { x: 87, y: 56 },
   ],
   6: [
-    { x: 50, y: 88 },
-    { x: 12, y: 66 },
-    { x: 15, y: 22 },
-    { x: 50, y: 10 },
-    { x: 85, y: 22 },
-    { x: 88, y: 66 },
+    { x: 50, y: 84 },
+    { x: 13, y: 65 },
+    { x: 16, y: 24 },
+    { x: 50, y: 13 },
+    { x: 84, y: 24 },
+    { x: 87, y: 65 },
   ],
   7: [
-    { x: 50, y: 89 },
-    { x: 13, y: 71 },
-    { x: 11, y: 31 },
-    { x: 33, y: 10 },
-    { x: 67, y: 10 },
-    { x: 89, y: 31 },
-    { x: 87, y: 71 },
+    { x: 50, y: 85 },
+    { x: 15, y: 70 },
+    { x: 13, y: 32 },
+    { x: 34, y: 13 },
+    { x: 66, y: 13 },
+    { x: 87, y: 32 },
+    { x: 85, y: 70 },
   ],
   8: [
-    { x: 50, y: 89 },
-    { x: 15, y: 78 },
-    { x: 9.5, y: 46 },
-    { x: 21, y: 13 },
-    { x: 50, y: 9 },
-    { x: 79, y: 13 },
-    { x: 90.5, y: 46 },
-    { x: 85, y: 78 },
+    { x: 50, y: 85 },
+    { x: 16, y: 75 },
+    { x: 11.5, y: 46 },
+    { x: 22, y: 15 },
+    { x: 50, y: 12 },
+    { x: 78, y: 15 },
+    { x: 88.5, y: 46 },
+    { x: 84, y: 75 },
   ],
 };
 
@@ -193,7 +193,7 @@ function PlayerSeat({
       {canSwapCards && (
         <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 shadow-sm animate-pulse">
           <RefreshCw className="w-2.5 h-2.5" />
-          <span>Click any card to swap ({swapsLeft} left)</span>
+          <span>Tap card to swap ({swapsLeft} left)</span>
         </div>
       )}
 
@@ -295,7 +295,7 @@ function PlayerSeat({
           >
             {player.name}
           </span>
-          {player.isHuman && (
+          {player.isHuman && player.name.trim().toLowerCase() !== 'you' && (
             <span className="rounded bg-amber-400/20 border border-amber-300/40 px-1 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-amber-200">
               You
             </span>
@@ -319,7 +319,7 @@ function PlayerSeat({
         ) : (
           <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-200/75 group-hover:text-amber-200">
             <Eye className="w-2.5 h-2.5" />
-            <span>Click to Reveal</span>
+            <span>Peek</span>
           </span>
         )}
       </button>
@@ -468,12 +468,12 @@ export function CardTable({
             (deal.variation.omahaConstraint ? 'exact-2-private-1-board' : 'any');
           const boardCaption =
             constraint === 'exact-2-private-1-board'
-              ? 'Omaha Board · Use 2 Private + 1 Board'
+              ? 'Omaha · 2 Private + 1 Board'
               : constraint === 'exact-1-private-2-board'
-                ? 'Reverse Omaha · Use 1 Private + 2 Board'
+                ? 'Reverse Omaha · 1 Private + 2 Board'
                 : constraint === 'at-least-1-private'
-                  ? 'Shared Board · Must Use ≥1 Private Card'
-                  : 'Shared Center Cards';
+                  ? 'Board · Use ≥1 Private'
+                  : 'Community Board';
           const isBoardWild = (card: DealResult['communityCards'][number]) => {
             if (card.rank === 0 || card.suit === 'joker') return false;
             if (deal.variation.wildSuits?.includes(card.suit)) return true;
@@ -551,7 +551,7 @@ export function CardTable({
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
             <Wand2 className="w-3 h-3 text-amber-300" />
             <span>
-              Pick Wild Rank (All {deal.dealerWildRank ? formatRank(deal.dealerWildRank) : '?'}s are Wild)
+              Wild Rank · {deal.dealerWildRank ? `${formatRank(deal.dealerWildRank)}s` : '?'}
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-1">
@@ -581,9 +581,9 @@ export function CardTable({
   return (
     <div className="w-full">
       {/* DESKTOP / TABLET OVAL CASINO TABLE (md+) */}
-      <div className="hidden md:block relative w-full min-h-[465px] lg:min-h-[485px] xl:min-h-[500px] select-none">
+      <div className="hidden md:block relative w-full min-h-[520px] lg:min-h-[530px] xl:min-h-[540px] select-none">
         {/* Walnut Outer Rail + Emerald Felt Oval */}
-        <div className="absolute inset-x-4 inset-y-5 lg:inset-x-6 lg:inset-y-6 rounded-[200px] casino-walnut-rail p-2.5 lg:p-3">
+        <div className="absolute inset-x-4 inset-y-9 lg:inset-x-6 lg:inset-y-10 rounded-[200px] casino-walnut-rail p-2.5 lg:p-3">
           {/* Champagne Gold Rim Accent */}
           <div className="w-full h-full rounded-[196px] p-[2px] bg-gradient-to-b from-amber-200/45 via-amber-500/20 to-amber-200/35">
             {/* Emerald Felt Surface */}
@@ -647,8 +647,12 @@ export function CardTable({
             />
           )}
 
-          {/* Opponent Seats Grid: Clean 2-column grid on mobile */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* Opponent Seats Grid: Centered 1-col for 2-player, 2-col for 3+ players */}
+          <div
+            className={`grid gap-2 ${
+              deal.players.filter((p) => !p.isHuman).length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+            }`}
+          >
             {deal.players
               .filter((p) => !p.isHuman)
               .map((player) => (

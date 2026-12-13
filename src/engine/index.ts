@@ -1,5 +1,5 @@
 export * from './types';
-export { VARIATIONS, HAND_RANK_GUIDE } from './variations';
+export { VARIATIONS, HAND_RANK_GUIDE, POKER_HAND_RANK_GUIDE } from './variations';
 export {
   SUITS,
   RANKS_DESC,

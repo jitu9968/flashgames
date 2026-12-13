@@ -90,12 +90,12 @@ export function VariationGuide({
             : 'pt-4 space-y-4'
         }
       >
-        {/* Plain English Tagline */}
+        {/* Overview Tagline */}
         <div className="rounded-xl bg-black/25 border border-emerald-400/12 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-300/90">
               <BookOpen className="w-3 h-3" />
-              <span>In Plain English</span>
+              <span>Overview</span>
             </div>
             {onStartDemo && (
               <button
@@ -104,7 +104,7 @@ export function VariationGuide({
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-2.5 h-2.5 fill-emerald-200" />
-                <span>Watch Demo</span>
+                <span>Play Demo</span>
               </button>
             )}
           </div>
@@ -152,10 +152,10 @@ export function VariationGuide({
           </p>
         </div>
 
-        {/* 3-Step Quick Rules */}
+        {/* Quick Rules */}
         <div>
           <h3 className="text-[10.5px] font-extrabold uppercase tracking-[0.15em] text-emerald-200/75 mb-2">
-            How It Works (3 Steps)
+            How to Play
           </h3>
           <ol className="space-y-2">
             {variation.howToPlay.map((step, idx) => (

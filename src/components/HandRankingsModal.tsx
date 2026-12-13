@@ -1,15 +1,35 @@
-import { useEffect } from 'react';
-import { Crown, Info, Sparkles, X } from 'lucide-react';
-import type { HandRankGuideItem } from '../engine';
+import { useEffect, useRef, useState } from 'react';
+import { Crown, Info, X } from 'lucide-react';
+import type { HandRankGuideItem, PokerHandRankGuideItem } from '../engine';
 import { PlayingCard } from './PlayingCard';
+
+export type RankingGameMode = 'flash' | 'poker';
 
 interface HandRankingsModalProps {
   open: boolean;
-  items: HandRankGuideItem[];
+  flashItems: HandRankGuideItem[];
+  pokerItems: PokerHandRankGuideItem[];
   onClose: () => void;
 }
 
-export function HandRankingsModal({ open, items, onClose }: HandRankingsModalProps) {
+const MODE_OPTIONS: {
+  id: RankingGameMode;
+  label: string;
+  meta: string;
+}[] = [
+  { id: 'flash', label: 'Flash', meta: '3-Card · 6 Ranks' },
+  { id: 'poker', label: 'Poker', meta: '5-Card · 10 Ranks' },
+];
+
+export function HandRankingsModal({
+  open,
+  flashItems,
+  pokerItems,
+  onClose,
+}: HandRankingsModalProps) {
+  const [mode, setMode] = useState<RankingGameMode>('flash');
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -19,14 +39,24 @@ export function HandRankingsModal({ open, items, onClose }: HandRankingsModalPro
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
+  const handleModeChange = (nextMode: RankingGameMode) => {
+    setMode(nextMode);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  };
+
   if (!open) return null;
+
+  const activeItems = mode === 'flash' ? flashItems : pokerItems;
+  const totalRanks = activeItems.length;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="hand-rankings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-5"
     >
       {/* Backdrop */}
       <div
@@ -36,96 +66,173 @@ export function HandRankingsModal({ open, items, onClose }: HandRankingsModalPro
       />
 
       {/* Modal Panel */}
-      <div className="relative z-10 w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl border border-amber-300/35 bg-gradient-to-b from-[#0f271f] to-[#071510] shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 py-3 sm:px-6 border-b border-amber-400/15 bg-black/20">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300/25 to-amber-500/10 border border-amber-300/45 flex items-center justify-center text-amber-300">
-              <Crown className="w-4.5 h-4.5" />
+      <div className="relative z-10 w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-300/35 bg-gradient-to-b from-[#0f271f] to-[#071510] shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden">
+        {/* Sticky Header + Radio Switcher */}
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-amber-400/15 bg-black/25 space-y-3 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-300/25 to-amber-500/10 border border-amber-300/45 flex items-center justify-center text-amber-300 shrink-0">
+                <Crown className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="hand-rankings-title"
+                  className="font-display text-sm sm:text-lg font-bold text-amber-100 truncate"
+                >
+                  Hand Rankings
+                </h2>
+                <p className="text-[11px] text-emerald-200/70">
+                  #1 Strongest to #{totalRanks} Weakest
+                </p>
+              </div>
             </div>
-            <div>
-              <h2
-                id="hand-rankings-title"
-                className="font-display text-base sm:text-lg font-bold text-amber-100"
-              >
-                Flash (Teen Patti) Hand Rankings
-              </h2>
-              <p className="text-[11px] text-emerald-200/75">
-                Ranked from #1 Strongest to #6 Weakest — learn the entire hierarchy in 30 seconds!
-              </p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Hand Rankings"
+              className="rounded-xl p-2 text-emerald-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Hand Rankings Guide"
-            className="rounded-xl p-1.5 text-emerald-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Radio Button Switcher: Flash vs Poker */}
+          <fieldset className="border-0 p-0 m-0">
+            <legend className="sr-only">Choose card game ranking chart</legend>
+            <div
+              role="radiogroup"
+              aria-label="Game type"
+              className="grid grid-cols-2 gap-2"
+            >
+              {MODE_OPTIONS.map((option) => {
+                const checked = mode === option.id;
+                return (
+                  <label
+                    key={option.id}
+                    className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 sm:px-3.5 sm:py-2.5 transition-all cursor-pointer select-none focus-within:ring-2 focus-within:ring-amber-300/60 ${
+                      checked
+                        ? 'border-amber-300/65 bg-gradient-to-r from-amber-400/18 to-emerald-900/40 shadow-[0_0_16px_rgba(245,208,122,0.14)]'
+                        : 'border-emerald-400/18 bg-black/25 hover:border-amber-300/35 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hand-ranking-mode"
+                      value={option.id}
+                      checked={checked}
+                      onChange={() => handleModeChange(option.id)}
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                        checked
+                          ? 'border-amber-300 bg-amber-300/15'
+                          : 'border-emerald-200/45 bg-transparent'
+                      }`}
+                    >
+                      {checked && (
+                        <span className="w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.9)]" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                      <span
+                        className={`text-xs sm:text-sm font-bold leading-tight ${
+                          checked ? 'text-amber-100' : 'text-slate-200/80'
+                        }`}
+                      >
+                        {option.label}
+                      </span>
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-medium truncate ${
+                          checked ? 'text-amber-200/80' : 'text-emerald-200/55'
+                        }`}
+                      >
+                        {option.meta}
+                      </span>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
         </div>
 
         {/* Scrollable Body */}
-        <div className="overflow-y-auto lounge-scroll px-4 py-3 sm:px-5 sm:py-3.5 space-y-2">
-          {items.length === 0 ? (
+        <div
+          ref={scrollRef}
+          className="overflow-y-auto lounge-scroll px-3.5 py-3 sm:px-5 sm:py-4 space-y-2"
+        >
+          {activeItems.length === 0 ? (
             <div className="py-10 text-center text-sm text-emerald-200/70">
-              Hand rankings are loading...
+              Loading rankings...
             </div>
           ) : (
-            items.map((item) => {
+            activeItems.map((item) => {
               const isTop = item.rankOrder === 1;
+              const isFiveCard = item.exampleCards.length >= 5;
+
               return (
                 <div
-                  key={item.category}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border px-3.5 py-2 transition-colors ${
+                  key={`${mode}-${item.category}`}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 rounded-xl border px-3 py-2.5 sm:px-3.5 sm:py-2.5 transition-colors ${
                     isTop
                       ? 'bg-gradient-to-r from-amber-500/15 via-emerald-950/70 to-emerald-950/60 border-amber-300/45'
                       : 'bg-black/25 border-emerald-400/15'
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 mt-0.5 ${
+                      className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-black shrink-0 mt-0.5 tabular-nums ${
                         isTop
                           ? 'bg-gradient-to-b from-[#fae09b] to-[#c79130] text-[#1c1002] shadow-md'
                           : 'bg-amber-400/15 border border-amber-300/35 text-amber-200'
                       }`}
                     >
-                      #{item.rankOrder}
+                      {item.rankOrder}
                     </span>
 
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-extrabold text-amber-100">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
+                        <h3 className="text-xs sm:text-sm font-extrabold text-amber-100">
                           {item.name}
                         </h3>
-                        <span className="text-[11px] font-medium text-emerald-200/65">
-                          ({item.alternateNames})
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-300/85">
-                          <Sparkles className="w-2.5 h-2.5" />
-                          <span>{item.probabilityHint}</span>
+                        {item.alternateNames && (
+                          <span className="text-[11px] font-medium text-emerald-200/65">
+                            {item.alternateNames}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-semibold text-amber-300/80 tabular-nums sm:ml-auto">
+                          {item.probabilityHint}
                         </span>
                       </div>
 
-                      <p className="mt-0.5 text-xs text-slate-200/90 leading-snug">
+                      <p className="mt-1 text-[11.5px] sm:text-xs text-slate-200/85 leading-snug">
                         {item.simpleRule}
                       </p>
                     </div>
                   </div>
 
-                  {/* Real PlayingCard Visual Example */}
-                  <div className="flex items-center justify-center sm:justify-end shrink-0 gap-1.5 pl-10 sm:pl-0">
+                  {/* PlayingCard Visual Example */}
+                  <div
+                    className={`flex items-center justify-center sm:justify-end shrink-0 ${
+                      isFiveCard ? 'gap-0 sm:gap-1' : 'gap-1.5'
+                    }`}
+                  >
                     {item.exampleCards.map((spec, idx) => (
-                      <PlayingCard
+                      <div
                         key={idx}
-                        card={spec}
-                        faceUp
-                        size="xs"
-                        isExampleWild={Boolean(spec.isWild)}
-                        exampleWildLabel={spec.becomesLabel}
-                      />
+                        className={isFiveCard && idx > 0 ? '-ml-1.5 sm:ml-0' : ''}
+                      >
+                        <PlayingCard
+                          card={spec}
+                          faceUp
+                          size="xs"
+                          isExampleWild={Boolean(spec.isWild)}
+                          exampleWildLabel={spec.becomesLabel}
+                        />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -133,22 +240,37 @@ export function HandRankingsModal({ open, items, onClose }: HandRankingsModalPro
             })
           )}
 
-          {/* Helpful Flash-Specific Golden Note */}
+          {/* Contextual Key Note */}
           <div className="rounded-xl bg-emerald-950/60 border border-amber-400/20 px-3.5 py-2.5 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-            <div className="text-[11.5px] text-emerald-100/85 leading-snug space-y-0.5">
-              <p>
-                <strong className="text-amber-200">Ace Rule in Flash:</strong> For Sequences &amp;
-                Pure Sequences, <strong className="text-white">A-K-Q</strong> is the #1 highest run
-                and <strong className="text-white">A-2-3</strong> is the #2 highest run (beating
-                K-Q-J)! K-A-2 does not wrap around.
-              </p>
-              <p>
-                <strong className="text-amber-200">Special Variation Twists:</strong> In{' '}
-                <em>Muflis</em>, the ranking flips completely upside-down (lowest hand wins!). In{' '}
-                <em>Color War</em>, a Color (Flush) is promoted above a Sequence.
-              </p>
-            </div>
+            {mode === 'flash' ? (
+              <div className="text-[11.5px] text-emerald-100/85 leading-snug space-y-1">
+                <p>
+                  <strong className="text-amber-200">Ace Rule:</strong>{' '}
+                  <strong className="text-white">A-K-Q</strong> is the #1 run and{' '}
+                  <strong className="text-white">A-2-3</strong> is #2 (beating K-Q-J). K-A-2 does
+                  not wrap.
+                </p>
+                <p>
+                  <strong className="text-amber-200">Twists:</strong> In <em>Muflis</em>, lowest
+                  hand wins. In <em>Color War</em>, Color beats Sequence.
+                </p>
+              </div>
+            ) : (
+              <div className="text-[11.5px] text-emerald-100/85 leading-snug space-y-1">
+                <p>
+                  <strong className="text-amber-200">Poker vs. Flash:</strong> Poker uses your best{' '}
+                  <strong className="text-white">5 cards</strong>, and{' '}
+                  <strong className="text-white">Flush beats Straight</strong> (the reverse of
+                  3-card Flash).
+                </p>
+                <p>
+                  <strong className="text-amber-200">Ace-Low Wheel:</strong>{' '}
+                  <strong className="text-white">A-2-3-4-5</strong> is the lowest straight, while{' '}
+                  <strong className="text-white">10-J-Q-K-A</strong> is the highest.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

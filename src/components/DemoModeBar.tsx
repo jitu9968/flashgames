@@ -103,7 +103,7 @@ export function DemoModeBar({
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-amber-200">
               <Sparkles className="w-2.5 h-2.5" />
               <span>
-                Demo · Step {step.stepNumber}/{totalSteps}
+                Step {step.stepNumber}/{totalSteps}
               </span>
             </span>
 
@@ -187,11 +187,11 @@ export function DemoModeBar({
           <button
             type="button"
             onClick={onNewDemo}
-            title="Deal a brand-new demo hand for this game"
+            title="Deal a fresh hand for this walkthrough"
             className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/12 hover:bg-amber-400/22 px-2.5 py-2 text-[11px] font-bold text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Shuffle className="w-3.5 h-3.5" />
-            <span>New Demo</span>
+            <span>New Hand</span>
           </button>
 
           <button

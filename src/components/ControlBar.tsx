@@ -50,7 +50,7 @@ export function ControlBar({
       aria-label="Table Controls"
       className="rounded-2xl border border-amber-400/20 bg-gradient-to-b from-[#0d221b]/95 to-[#091813]/95 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.42)]"
     >
-      <div className="flex flex-col md:flex-row md:items-center gap-2.5">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
         {/* SLIDERS ROW: Compact 2-column grid on mobile & tablet, flexible row on desktop */}
         <div className="grid grid-cols-2 gap-2 flex-1 min-w-0">
           {/* SLIDER 1: Players (2-8) */}
@@ -139,14 +139,15 @@ export function ControlBar({
         </div>
 
         {/* ACTION BUTTONS: Clean, touch-friendly row */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onDealNewHand}
-            className="flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] via-[#e5b85c] to-[#c28e2e] hover:from-[#fff0bf] hover:via-[#f0c66c] hover:to-[#d19a34] active:scale-[0.98] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1c1002] shadow-[0_5px_18px_rgba(229,184,92,0.32),inset_0_1px_0_rgba(255,255,255,0.65)] transition-all cursor-pointer whitespace-nowrap"
+            className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] via-[#e5b85c] to-[#c28e2e] hover:from-[#fff0bf] hover:via-[#f0c66c] hover:to-[#d19a34] active:scale-[0.98] px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1c1002] shadow-[0_5px_18px_rgba(229,184,92,0.32),inset_0_1px_0_rgba(255,255,255,0.65)] transition-all cursor-pointer whitespace-nowrap"
           >
             <Shuffle className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
-            <span>Deal New Hand</span>
+            <span className="sm:hidden">Deal</span>
+            <span className="hidden sm:inline">Deal Hand</span>
           </button>
 
           <button
@@ -154,8 +155,8 @@ export function ControlBar({
             onClick={onToggleDemoMode}
             title={
               isDemoMode
-                ? 'Exit live rules Demo Mode'
-                : 'Watch a step-by-step live Demo following this game’s rules'
+                ? 'Exit live Demo'
+                : 'Watch a step-by-step live Demo'
             }
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               isDemoMode
@@ -166,7 +167,7 @@ export function ControlBar({
             {isDemoMode ? (
               <>
                 <Square className="w-3 h-3 fill-emerald-200 text-emerald-200" />
-                <span>Stop Demo</span>
+                <span>Stop</span>
               </>
             ) : (
               <>
