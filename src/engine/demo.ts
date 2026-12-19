@@ -3,6 +3,8 @@ import {
   formatCardShort,
   formatRank,
   formatSuitSymbol,
+  getBoardDynamicHukamSuit,
+  getBoardDynamicWildRanks,
   getNeighborRanks,
   rankPluralName,
   suitName,
@@ -63,6 +65,7 @@ function scoreDealForDemoInterest(deal: DealResult): number {
   if (
     variation.hasOpenJokerCard ||
     variation.hasDealerWildRank ||
+    variation.boardWildMode ||
     variation.personalWildMode ||
     (variation.wildRanks && variation.wildRanks.length > 0) ||
     (variation.wildSuits && variation.wildSuits.length > 0) ||
@@ -72,12 +75,26 @@ function scoreDealForDemoInterest(deal: DealResult): number {
     if (human && human.evaluation.wildSubstitutions.length > 0) score += 8;
     if (totalWildSubs > 0) score += Math.min(6, totalWildSubs * 2);
   }
+  if (
+    variation.openJokerMode === 'poison-rank' &&
+    players.some((p) => (p.evaluation.poisonedCardIds?.length ?? 0) > 0)
+  ) {
+    score += 7;
+  }
+  if (
+    variation.boardWildMode === 'board-pair-wild' &&
+    getBoardDynamicWildRanks(deal.communityCards, variation).length > 0
+  ) {
+    score += 10;
+  }
 
   if (winners.some((w) => w.evaluation.category === 'trail' || w.evaluation.category === 'pure-sequence')) {
     score += 5;
   }
   if (
     (variation.fixedTrumpSuit ||
+      variation.boardWildMode === 'center-pivot-hukam' ||
+      variation.boardWildMode === 'peak-card-wild' ||
       variation.openJokerMode === 'hukam' ||
       variation.openJokerMode === 'hukam-only' ||
       variation.openJokerMode === 'hukam-neighbors') &&
@@ -176,6 +193,8 @@ function describeOpenJokerRule(variation: VariationDefinition, oj: Card): string
       return `Center card is ${cardText} — every ${formatRank(oj.rank)} becomes a 21 Wild, flexing to any value (1–11) to hit 21!`;
     case 'baccarat-wild':
       return `Center card is ${cardText} — every ${formatRank(oj.rank)} becomes a Baccarat Wild (any digit 0–9) to manufacture Natural 9!`;
+    case 'poison-rank':
+      return `Zeher (Poison) card flips: ${cardText}! Every ${rankPluralName(oj.rank)} (${formatRank(oj.rank)}) in hands OR on the open board is DEAD and banned from play!`;
     case 'rank':
     default:
       return `Center card is ${cardText} — every ${formatRank(oj.rank)} (${rankPluralName(oj.rank)}) at the table becomes a Wildcard!`;
@@ -188,27 +207,65 @@ function describeCommunityBoardRule(variation: VariationDefinition, communityCar
     variation.boardConstraint ??
     (variation.omahaConstraint ? 'exact-2-private-1-board' : 'any');
 
+  const dynWilds = getBoardDynamicWildRanks(communityCards, variation);
+  const dynHukam = getBoardDynamicHukamSuit(communityCards, variation);
+
+  let dynamicNote = '';
+  if (variation.boardWildMode === 'center-pivot-hukam' && dynWilds.length > 0 && dynHukam) {
+    dynamicNote = ` Center Pivot crowns ${rankPluralName(dynWilds[0])} Wild AND ${suitName(dynHukam)} (${formatSuitSymbol(dynHukam)}) as Hukam Trump!`;
+  } else if (variation.boardWildMode === 'center-pivot-rank' && dynWilds.length > 0) {
+    dynamicNote = ` Center Pivot turns every ${rankPluralName(dynWilds[0])} across the table Wild!`;
+  } else if (variation.boardWildMode === 'peak-card-wild' && dynWilds.length > 0 && dynHukam) {
+    dynamicNote = ` Summit Peak turns ${rankPluralName(dynWilds[0])} Wild AND ${suitName(dynHukam)} (${formatSuitSymbol(dynHukam)}) into Hukam Trump!`;
+  } else if (variation.boardWildMode === 'lowest-board-rank' && dynWilds.length > 0) {
+    dynamicNote = ` Lowest open rank on the felt (${formatRank(dynWilds[0])}) turns every ${rankPluralName(dynWilds[0])} Wild!`;
+  } else if (variation.boardWildMode === 'highest-board-rank' && dynWilds.length > 0) {
+    dynamicNote = ` Highest open rank on the felt (${formatRank(dynWilds[0])}) turns every ${rankPluralName(dynWilds[0])} Wild!`;
+  } else if (variation.boardWildMode === 'board-pair-wild') {
+    dynamicNote =
+      dynWilds.length > 0
+        ? ` Felt Kiss triggered! Paired ${dynWilds.map((r) => rankPluralName(r)).join(' & ')} on the open board turn WILD everywhere!`
+        : ' No pair on the open board — Felt Kiss stays dormant (pure natural showdown)!';
+  }
+
+  let layoutPrefix = `Shared board flips: ${list}.`;
+  if (variation.boardLayout === 'cross') {
+    layoutPrefix = `Dealer opens a 5-card + Cross (${list}). Commit strictly to Horizontal OR Vertical!`;
+  } else if (variation.boardLayout === 'x-cross') {
+    layoutPrefix = `Dealer opens a 5-card X-Cross (${list}). Commit strictly to Diagonal ↘ OR Diagonal ↙!`;
+  } else if (variation.boardLayout === 'dual-row') {
+    layoutPrefix = `Dealer opens Twin Tracks: Track A & Track B (${list}). Lock strictly into ONE track!`;
+  } else if (variation.boardLayout === 'pyramid') {
+    layoutPrefix = `Dealer opens a 1-2-3 Pyramid (${list}). Trace ONE connected downward path (Peak → Mid → Base)!`;
+  } else if (variation.boardLayout === 'grid-3x3') {
+    layoutPrefix = `Dealer opens a 9-card 3×3 Matrix! Lock strictly onto ONE straight line (Row, Col, or Diag)!`;
+  }
+
   if (constraint === 'exact-2-private-1-board') {
-    return `Shared board flips: ${list}. Strict Omaha rule — every player MUST combine exactly 2 Private cards + 1 Board card!`;
+    return `${layoutPrefix} Strict 2+1 rule: combine EXACTLY 2 Private cards + 1 Board card!${dynamicNote}`;
   }
   if (constraint === 'exact-1-private-2-board') {
-    return `Shared board flips: ${list}. Strict Reverse Omaha rule — every player MUST combine exactly 1 Private card + 2 Board cards!`;
+    return `${layoutPrefix} Strict 1+2 rule: combine EXACTLY 1 Private card + 2 Board cards!${dynamicNote}`;
+  }
+  if (constraint === 'at-least-1-each') {
+    return `${layoutPrefix} Must combine ≥1 Private card AND ≥1 Board card!${dynamicNote}`;
   }
   if (constraint === 'at-least-1-private') {
-    return `Shared board flips: ${list}. Every player must use at least 1 Private card alongside the board (no playing 3 bare board cards)!`;
+    return `${layoutPrefix} Every player must use at least 1 Private card alongside the board!${dynamicNote}`;
   }
-  return `Shared board flips: ${list}. Players can mix their private cards with these shared cards to build their best 3-card hand!`;
+  return `${layoutPrefix} Mix your private cards with the open board to build your best 3-card hand!${dynamicNote}`;
 }
 
 function describePlayerHand(player: PlayerState, isHuman: boolean): string {
   const subject = isHuman ? 'You hold' : `${player.name} reveals`;
   const ev = player.evaluation;
+  const lineNote = ev.chosenBoardLineLabel ? ` [${ev.chosenBoardLineLabel}]` : '';
   const wildNotes =
     ev.wildSubstitutions.length > 0
       ? ` Wildcard magic: ${ev.wildSubstitutions
           .map((ws) => {
             const orig = player.cards.find((c) => c.id === ws.originalCardId);
-            const fromStr = orig ? formatCardShort(orig.rank, orig.suit) : 'Wild';
+            const fromStr = orig ? formatCardShort(orig.rank, orig.suit) : 'Board Wild';
             const toStr =
               ws.displayLabel ?? `${formatRank(ws.becomesRank)}${formatSuitSymbol(ws.becomesSuit)}`;
             return `${fromStr} → ${toStr}`;
@@ -216,7 +273,7 @@ function describePlayerHand(player: PlayerState, isHuman: boolean): string {
           .join(', ')}.`
       : '';
 
-  return `${subject} ${ev.shortLabel} — ${ev.plainEnglish}${wildNotes}`;
+  return `${subject} ${ev.shortLabel}${lineNote} — ${ev.plainEnglish}${wildNotes}`;
 }
 
 function isAlreadyNearPerfect(player: PlayerState, variation: VariationDefinition): boolean {
@@ -361,14 +418,17 @@ export function createDemoSession(config: GameConfig): DemoSession {
     soundCue: 'deal',
   });
 
-  // STEP 2A: Flip Center Open Joker (if active)
+  // STEP 2A: Flip Center Open Joker / Poison Card (if active)
   if (hasOpenJoker && currentDeal.openJokerCard) {
+    const isPoison = variation.openJokerMode === 'poison-rank';
     steps.push({
       id: `step-${stepNum}`,
       stepNumber: stepNum++,
       kind: 'open-joker',
-      badge: 'Center Wild Rule',
-      title: `Open Card Flips: ${formatCardShort(currentDeal.openJokerCard.rank, currentDeal.openJokerCard.suit)}`,
+      badge: isPoison ? 'Zeher Poison Card' : 'Center Wild Rule',
+      title: isPoison
+        ? `Poison Rank Flips: ${formatCardShort(currentDeal.openJokerCard.rank, currentDeal.openJokerCard.suit)}`
+        : `Open Card Flips: ${formatCardShort(currentDeal.openJokerCard.rank, currentDeal.openJokerCard.suit)}`,
       narration: describeOpenJokerRule(variation, currentDeal.openJokerCard),
       ruleHint: variation.howToPlay[1] ?? variation.tagline,
       dealSnapshot: withRevealedSeats(currentDeal, revealedIds),

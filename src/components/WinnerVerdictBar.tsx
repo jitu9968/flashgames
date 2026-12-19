@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { BarChart3, ChevronDown, ChevronUp, Crown, Eye, Sparkles, Trophy } from 'lucide-react';
-import { formatRank, formatSuitSymbol } from '../engine';
+import {
+  formatRank,
+  formatSuitSymbol,
+  getBoardDynamicHukamSuit,
+  getBoardDynamicWildRanks,
+  getPoisonRank,
+} from '../engine';
 import type { DealResult, WildSubstitution } from '../engine';
 import { PlayingCard } from './PlayingCard';
 
@@ -22,6 +28,10 @@ export function WinnerVerdictBar({
     if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
     return b.evaluation.score - a.evaluation.score;
   });
+
+  const poisonRank = getPoisonRank(deal.openJokerCard, deal.variation);
+  const dynamicWildRanks = getBoardDynamicWildRanks(deal.communityCards, deal.variation);
+  const dynamicHukamSuit = getBoardDynamicHukamSuit(deal.communityCards, deal.variation);
 
   return (
     <section
@@ -64,6 +74,26 @@ export function WinnerVerdictBar({
                 {deal.variation.boardConstraint === 'at-least-1-private' && (
                   <span className="rounded-full bg-sky-400/15 border border-sky-300/35 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
                     Must Use ≥1 Private Card
+                  </span>
+                )}
+                {deal.variation.boardConstraint === 'at-least-1-each' && (
+                  <span className="rounded-full bg-fuchsia-400/15 border border-fuchsia-300/40 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-200">
+                    Must Use ≥1 Private + ≥1 Board
+                  </span>
+                )}
+                {poisonRank !== null && (
+                  <span className="rounded-full bg-rose-500/20 border border-rose-400/45 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                    Zeher Poison: {formatRank(poisonRank)}s Dead
+                  </span>
+                )}
+                {dynamicWildRanks.length > 0 && (
+                  <span className="rounded-full bg-fuchsia-500/20 border border-fuchsia-400/45 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-100">
+                    Board Wild: {dynamicWildRanks.map((r) => `${formatRank(r)}s`).join(' & ')}
+                  </span>
+                )}
+                {dynamicHukamSuit && (
+                  <span className="rounded-full bg-rose-400/15 border border-rose-300/35 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                    Board Trump: {formatSuitSymbol(dynamicHukamSuit)}
                   </span>
                 )}
                 {(deal.variation.openJokerMode === 'hukam' ||
@@ -129,8 +159,8 @@ export function WinnerVerdictBar({
               <div className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-amber-300">
                 Cards Face Down
               </div>
-              <p className="text-sm text-emerald-100/85 mt-0.5">
-                Click any player at the table to peek at their cards, or reveal everyone for the full showdown!
+              <p className="text-xs sm:text-sm text-emerald-100/85 mt-0.5">
+                Tap any seat to peek, or reveal all for showdown.
               </p>
             </div>
           </div>
@@ -142,7 +172,7 @@ export function WinnerVerdictBar({
             <button
               type="button"
               onClick={onRevealAll}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] px-3.5 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] active:scale-[0.98] px-3.5 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Reveal All</span>
@@ -152,7 +182,7 @@ export function WinnerVerdictBar({
               type="button"
               onClick={() => setShowCompare((v) => !v)}
               aria-expanded={showCompare}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-black/30 hover:bg-amber-400/15 hover:border-amber-300/50 px-3.5 py-2 text-xs font-semibold text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-black/30 hover:bg-amber-400/15 hover:border-amber-300/50 active:scale-[0.98] px-3.5 py-2 text-xs font-semibold text-amber-200 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <BarChart3 className="w-3.5 h-3.5 text-amber-300" />
               <span>All Hands</span>
@@ -169,13 +199,13 @@ export function WinnerVerdictBar({
       {/* Expandable Ranked All-Hands Breakdown */}
       {allRevealed && showCompare && (
         <div className="border-t border-amber-400/15 bg-black/25 px-4 py-3.5 sm:px-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200/75">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-200/80">
               Table Standings ({deal.players.length} Players)
             </h3>
             {deal.communityCards.length > 0 && (
-              <span className="text-[11px] text-amber-200/70">
-                Gold border = cards used in best 3-card hand
+              <span className="text-[11px] text-amber-200/75">
+                Gold border = best 3 cards
               </span>
             )}
           </div>
@@ -183,6 +213,7 @@ export function WinnerVerdictBar({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {rankedPlayers.map((player, index) => {
               const bestSet = new Set(player.evaluation.bestCardIds);
+              const poisonSet = new Set(player.evaluation.poisonedCardIds ?? []);
               const totalPool = player.cards.length + deal.communityCards.length;
               const highlightBest =
                 totalPool > 3 &&
@@ -233,11 +264,11 @@ export function WinnerVerdictBar({
                   </div>
 
                   {/* Mini Cards + Plain English */}
-                  <div className="flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-3.5 flex-wrap">
                     <div
                       className={`flex items-center ${
                         player.evaluation.wildSubstitutions.length > 0
-                          ? 'pt-3.5 gap-2.5'
+                          ? 'pt-4 gap-3 flex-wrap'
                           : 'pt-2'
                       }`}
                     >
@@ -261,6 +292,7 @@ export function WinnerVerdictBar({
                               faceUp
                               size="xs"
                               wildSubstitution={wildSub}
+                              isPoisoned={poisonSet.has(card.id)}
                               highlightState={
                                 highlightBest
                                   ? bestSet.has(card.id)
@@ -275,8 +307,15 @@ export function WinnerVerdictBar({
                     </div>
 
                     <div className="flex-1 min-w-[150px]">
-                      <div className="text-xs font-extrabold text-amber-200 uppercase tracking-wide">
-                        {player.evaluation.shortLabel || player.evaluation.categoryLabel}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-extrabold text-amber-200 uppercase tracking-wide">
+                          {player.evaluation.shortLabel || player.evaluation.categoryLabel}
+                        </span>
+                        {player.evaluation.chosenBoardLineLabel && (
+                          <span className="rounded bg-fuchsia-500/22 border border-fuchsia-400/40 px-1.5 py-0.5 text-[9.5px] leading-none font-bold text-fuchsia-200">
+                            {player.evaluation.chosenBoardLineLabel}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-emerald-100/80 leading-relaxed mt-0.5">
                         {player.evaluation.plainEnglish}

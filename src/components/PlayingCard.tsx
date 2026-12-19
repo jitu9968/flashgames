@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
-import { Crown, RefreshCw, Sparkles } from 'lucide-react';
+import { Crown, RefreshCw, Skull, Sparkles } from 'lucide-react';
 import { formatRank, formatSuitSymbol } from '../engine';
 import type { Card, ExampleCardSpec, Rank, Suit, WildSubstitution } from '../engine';
 
-export type CardSize = 'xs' | 'sm' | 'md' | 'lg';
+export type CardSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
 export type CardHighlightState = 'normal' | 'best' | 'dimmed';
 
 interface PlayingCardProps {
@@ -14,6 +14,10 @@ interface PlayingCardProps {
   /** Optional override for guide examples (e.g. "A♠") */
   exampleWildLabel?: string;
   isExampleWild?: boolean;
+  /** Optional compact wild pill text override (e.g. "WILD" or "HUB ★") */
+  customWildBadgeText?: string;
+  /** Marks card as poisoned/dead under Zeher (Poison Rank) rules */
+  isPoisoned?: boolean;
   highlightState?: CardHighlightState;
   canSwap?: boolean;
   dealDelayMs?: number;
@@ -38,6 +42,17 @@ const SIZE_CLASSES: Record<
     radius: string;
   }
 > = {
+  xxs: {
+    outer: 'w-9 h-[50px]',
+    cornerRank: 'text-[9px] leading-none font-extrabold',
+    cornerSuit: 'text-[8px] leading-none',
+    centerPip: 'text-base leading-none',
+    royalIcon: 'w-2.5 h-2.5',
+    jokerStar: 'text-sm leading-none',
+    wildBadge: 'text-[7px] leading-none px-1.5 py-[2px] top-0 -translate-y-[82%]',
+    padding: 'p-0.5',
+    radius: 'rounded-[5px]',
+  },
   xs: {
     outer: 'w-11 h-[62px]',
     cornerRank: 'text-[10px] leading-none font-extrabold',
@@ -45,7 +60,7 @@ const SIZE_CLASSES: Record<
     centerPip: 'text-xl leading-none',
     royalIcon: 'w-3 h-3',
     jokerStar: 'text-lg leading-none',
-    wildBadge: 'text-[8px] px-1 py-0.5 -top-2.5',
+    wildBadge: 'text-[8px] leading-none px-1.5 py-[2.5px] top-0 -translate-y-[82%]',
     padding: 'p-1',
     radius: 'rounded-md',
   },
@@ -56,7 +71,7 @@ const SIZE_CLASSES: Record<
     centerPip: 'text-2xl leading-none',
     royalIcon: 'w-3.5 h-3.5',
     jokerStar: 'text-xl leading-none',
-    wildBadge: 'text-[8.5px] px-1.5 py-0.5 -top-2.5',
+    wildBadge: 'text-[8.5px] leading-none px-1.5 py-[3px] top-0 -translate-y-[82%]',
     padding: 'p-1',
     radius: 'rounded-lg',
   },
@@ -67,7 +82,7 @@ const SIZE_CLASSES: Record<
     centerPip: 'text-[28px] leading-none',
     royalIcon: 'w-4 h-4',
     jokerStar: 'text-2xl leading-none',
-    wildBadge: 'text-[9px] px-1.5 py-0.5 -top-3',
+    wildBadge: 'text-[9px] leading-none px-1.5 py-[3px] top-0 -translate-y-[82%]',
     padding: 'p-1.5',
     radius: 'rounded-lg',
   },
@@ -78,7 +93,7 @@ const SIZE_CLASSES: Record<
     centerPip: 'text-[34px] leading-none',
     royalIcon: 'w-4.5 h-4.5',
     jokerStar: 'text-3xl leading-none',
-    wildBadge: 'text-[10px] px-2 py-0.5 -top-3',
+    wildBadge: 'text-[10px] leading-none px-2 py-[3px] top-0 -translate-y-[82%]',
     padding: 'p-1.5',
     radius: 'rounded-xl',
   },
@@ -99,6 +114,8 @@ export function PlayingCard({
   wildSubstitution,
   exampleWildLabel,
   isExampleWild = false,
+  customWildBadgeText,
+  isPoisoned = false,
   highlightState = 'normal',
   canSwap = false,
   dealDelayMs = 0,
@@ -116,7 +133,8 @@ export function PlayingCard({
   const royal = isRoyalRank(card.rank);
   const isAce = card.rank === 14;
 
-  const isWild = faceUp && (Boolean(wildSubstitution) || isExampleWild);
+  const isWild = faceUp && !isPoisoned && (Boolean(wildSubstitution) || isExampleWild);
+  const showPoisoned = faceUp && isPoisoned;
   const wildTargetText = wildSubstitution
     ? (wildSubstitution.displayLabel ??
       `${formatRank(wildSubstitution.becomesRank)}${formatSuitSymbol(wildSubstitution.becomesSuit)}`)
@@ -178,24 +196,46 @@ export function PlayingCard({
           className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-[#1c1003] font-extrabold tracking-tight shadow-[0_2px_10px_rgba(251,191,36,0.75)] border border-amber-100/80 flex items-center gap-0.5 ${cfg.wildBadge}`}
         >
           <Sparkles className="w-2.5 h-2.5 shrink-0" />
-          <span>{wildTargetText ? `WILD → ${wildTargetText}` : 'WILD'}</span>
+          <span>
+            {customWildBadgeText
+              ? customWildBadgeText
+              : wildTargetText
+                ? `WILD → ${wildTargetText}`
+                : 'WILD'}
+          </span>
+        </div>
+      )}
+
+      {/* Floating Poison / Dead Card Pill */}
+      {showPoisoned && (
+        <div
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-gradient-to-r from-rose-700 via-red-600 to-rose-700 text-white font-extrabold tracking-tight shadow-[0_2px_10px_rgba(220,38,38,0.75)] border border-rose-200/70 flex items-center gap-0.5 ${cfg.wildBadge}`}
+        >
+          <Skull className="w-2.5 h-2.5 shrink-0" />
+          <span>DEAD</span>
         </div>
       )}
 
       {/* 3D Flip Container */}
       <div
         className={`card-flipper ${cfg.radius} ${!faceUp ? 'is-facedown' : ''} ${
-          isWild ? 'card-wild-glow' : highlightClasses
+          showPoisoned
+            ? 'ring-2 ring-red-500/85 opacity-60 saturate-50'
+            : isWild
+              ? 'card-wild-glow'
+              : highlightClasses
         }`}
       >
         {/* CARD FRONT */}
         <div
           className={`card-face ${cfg.radius} ${cfg.padding} flex flex-col justify-between overflow-hidden border ${
-            isPrintedJoker
-              ? 'bg-gradient-to-br from-[#fff9e6] via-[#fef0c3] to-[#f8db8b] border-amber-400'
-              : isWild
-                ? 'bg-gradient-to-br from-[#fffdf5] via-[#fffbeb] to-[#fef3c7] border-amber-400'
-                : 'bg-[#fffdf7] border-[#e7dfd1]'
+            showPoisoned
+              ? 'bg-gradient-to-br from-[#fee2e2] via-[#fecaca] to-[#fca5a5] border-red-500'
+              : isPrintedJoker
+                ? 'bg-gradient-to-br from-[#fff9e6] via-[#fef0c3] to-[#f8db8b] border-amber-400'
+                : isWild
+                  ? 'bg-gradient-to-br from-[#fffdf5] via-[#fffbeb] to-[#fef3c7] border-amber-400'
+                  : 'bg-[#fffdf7] border-[#e7dfd1]'
           }`}
         >
           {/* Subtle inner paper sheen */}
@@ -212,7 +252,7 @@ export function PlayingCard({
             {isPrintedJoker ? (
               <div className="flex flex-col items-center justify-center">
                 <span className={`${cfg.jokerStar} text-amber-500 drop-shadow-sm`}>★</span>
-                {size !== 'xs' && (
+                {size !== 'xs' && size !== 'xxs' && (
                   <span className="text-[7px] font-black tracking-[0.18em] text-amber-800 uppercase mt-0.5">
                     JOKER
                   </span>
@@ -243,8 +283,8 @@ export function PlayingCard({
             )}
           </div>
 
-          {/* Bottom-right inverted corner index (hidden on xs for breathing room) */}
-          {size !== 'xs' ? (
+          {/* Bottom-right inverted corner index (hidden on xs/xxs for breathing room) */}
+          {size !== 'xs' && size !== 'xxs' ? (
             <div
               className={`relative z-10 flex flex-col items-center self-end rotate-180 ${colorClass}`}
             >

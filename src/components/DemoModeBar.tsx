@@ -83,7 +83,7 @@ export function DemoModeBar({
               onClick={() => onJumpTo(idx)}
               title={`Step ${s.stepNumber}: ${s.title}`}
               aria-label={`Jump to step ${s.stepNumber}: ${s.badge}`}
-              className={`h-1.5 flex-1 rounded-full transition-all cursor-pointer ${
+              className={`h-1.5 flex-1 rounded-full transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 ${
                 isCurrent
                   ? 'bg-gradient-to-r from-[#fae09b] to-[#d49e3d] shadow-[0_0_8px_rgba(245,208,122,0.75)]'
                   : isDone
@@ -138,7 +138,7 @@ export function DemoModeBar({
             disabled={isFirst}
             title="Previous step"
             aria-label="Previous demo step"
-            className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-black/30 hover:bg-amber-400/15 disabled:opacity-35 disabled:pointer-events-none px-2 py-2 text-xs font-bold text-amber-100 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-black/30 hover:bg-amber-400/15 active:scale-[0.97] disabled:opacity-35 disabled:pointer-events-none px-2 py-2 text-xs font-bold text-amber-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -147,7 +147,7 @@ export function DemoModeBar({
             <button
               type="button"
               onClick={onRestart}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] px-3 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] active:scale-[0.98] px-3 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Replay</span>
@@ -156,7 +156,7 @@ export function DemoModeBar({
             <button
               type="button"
               onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] px-3 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] to-[#d49e3d] hover:from-[#fff0bf] hover:to-[#e5b85c] active:scale-[0.98] px-3 py-2 text-xs font-extrabold text-[#1c1002] shadow-md transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
             >
               {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{isPlaying ? 'Pause' : 'Play'}</span>
@@ -169,7 +169,7 @@ export function DemoModeBar({
             disabled={isLast}
             title="Next step"
             aria-label="Next demo step"
-            className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-black/30 hover:bg-amber-400/15 disabled:opacity-35 disabled:pointer-events-none px-2 py-2 text-xs font-bold text-amber-100 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-black/30 hover:bg-amber-400/15 active:scale-[0.97] disabled:opacity-35 disabled:pointer-events-none px-2 py-2 text-xs font-bold text-amber-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -178,7 +178,7 @@ export function DemoModeBar({
             type="button"
             onClick={onCycleSpeed}
             title="Change auto-play speed"
-            className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/25 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-2 text-[11px] font-bold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/25 bg-emerald-950/70 hover:bg-emerald-900/80 active:scale-[0.98] px-2.5 py-2 text-[11px] font-bold text-emerald-100 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             <Gauge className="w-3.5 h-3.5 text-emerald-300" />
             <span>{SPEED_LABEL[speed]}</span>
@@ -188,7 +188,7 @@ export function DemoModeBar({
             type="button"
             onClick={onNewDemo}
             title="Deal a fresh hand for this walkthrough"
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/12 hover:bg-amber-400/22 px-2.5 py-2 text-[11px] font-bold text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/12 hover:bg-amber-400/22 active:scale-[0.98] px-2.5 py-2 text-[11px] font-bold text-amber-200 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>New Hand</span>
@@ -199,7 +199,7 @@ export function DemoModeBar({
             onClick={onExit}
             title="Exit Demo Mode"
             aria-label="Exit Demo Mode"
-            className="inline-flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/12 hover:bg-rose-500/22 px-2.5 py-2 text-[11px] font-bold text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/12 hover:bg-rose-500/22 active:scale-[0.98] px-2.5 py-2 text-[11px] font-bold text-rose-200 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
           >
             <X className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Exit</span>

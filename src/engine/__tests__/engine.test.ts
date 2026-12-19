@@ -70,19 +70,23 @@ describe('Variations & Hand Rank Guide Catalog', () => {
     '999-joker',
   ];
 
-  it('defines all 134 distinct Flash variations categorized strictly into Beginner (20), Medium (54), and Complex (60)', () => {
-    expect(VARIATIONS).toHaveLength(134);
+  it('defines all 150 distinct Flash variations categorized strictly into Beginner (20), Medium (54), Complex (60), and Super Complex (16)', () => {
+    expect(VARIATIONS).toHaveLength(150);
     const ids = VARIATIONS.map((v) => v.id);
-    expect(new Set(ids).size).toBe(134);
+    expect(new Set(ids).size).toBe(150);
     for (const expectedId of EXPECTED_IDS) {
       expect(ids).toContain(expectedId);
     }
 
-    const counts = { Beginner: 0, Medium: 0, Complex: 0 };
+    const counts = { Beginner: 0, Medium: 0, Complex: 0, 'Super Complex': 0 };
 
     for (const v of VARIATIONS) {
-      expect(['Beginner', 'Medium', 'Complex']).toContain(v.difficulty);
+      expect(['Beginner', 'Medium', 'Complex', 'Super Complex']).toContain(v.difficulty);
       counts[v.difficulty]++;
+      if (v.difficulty === 'Super Complex') {
+        expect(v.category).toBe('community');
+        expect(v.communityCardCount).toBeGreaterThanOrEqual(4);
+      }
       expect(v.name.length).toBeGreaterThan(0);
       expect(v.tagline.length).toBeGreaterThan(10);
       expect(v.howToPlay).toHaveLength(3);
@@ -99,6 +103,7 @@ describe('Variations & Hand Rank Guide Catalog', () => {
     expect(counts.Beginner).toBe(20);
     expect(counts.Medium).toBe(54);
     expect(counts.Complex).toBe(60);
+    expect(counts['Super Complex']).toBe(16);
   });
 
   it('defines the 6-tier HAND_RANK_GUIDE in strict descending strength order without duplicate words', () => {
@@ -1293,7 +1298,7 @@ describe('Complex Variations (Aage-Piche, Hukam, Joker Muflis, Omaha, Texas Joke
   });
 });
 
-describe('Determinism, Double Deck & Full Slider Matrix (134 variations × 2..8 players × 2..7 cards)', () => {
+describe('Determinism, Double Deck & Full Slider Matrix (150 variations × 2..8 players × 2..7 cards)', () => {
   it('produces identical deals for the same seed', () => {
     const a = dealGame({ variationId: 'ak47', playerCount: 6, cardsPerPlayer: 5, seed: 123456 });
     const b = dealGame({ variationId: 'ak47', playerCount: 6, cardsPerPlayer: 5, seed: 123456 });
@@ -1322,7 +1327,7 @@ describe('Determinism, Double Deck & Full Slider Matrix (134 variations × 2..8 
     expect(allCards.some((c) => c.id.startsWith('d2-'))).toBe(true);
   });
 
-  it('handles every combination of 134 variations × 2..8 players × 2..7 cards cleanly', () => {
+  it('handles every combination of 150 variations × 2..8 players × 2..7 cards cleanly', () => {
     for (const variation of VARIATIONS) {
       for (let playerCount = 2; playerCount <= 8; playerCount++) {
         for (let cardsPerPlayer = 2; cardsPerPlayer <= 7; cardsPerPlayer++) {
@@ -1369,11 +1374,11 @@ describe('Determinism, Double Deck & Full Slider Matrix (134 variations × 2..8 
         }
       }
     }
-  });
+  }, 15000);
 });
 
 describe('Rules-Driven Demo Mode', () => {
-  it('generates valid rule-accurate demo scripts for all 134 variations', () => {
+  it('generates valid rule-accurate demo scripts for all 150 variations', () => {
     for (const variation of VARIATIONS) {
       const session = createDemoSession({
         variationId: variation.id,
@@ -1437,5 +1442,240 @@ describe('Rules-Driven Demo Mode', () => {
     const tripleSwaps = tripleDemo.steps.filter((s) => s.kind === 'swap-card');
     expect(tripleSwaps.length).toBeGreaterThanOrEqual(1);
     expect(tripleSwaps.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('Super Complex Seasoned Open-Board Variations', () => {
+  it('enforces single-axis Cross (+) rules without mixing Horizontal and Vertical arms', () => {
+    const cross = getVariationById('crucifix-cross');
+    // Board: [0]=Top A♠, [1]=Left A♥, [2]=Center 5♣, [3]=Right 9♦, [4]=Bottom 2♣
+    // Private: A♦, 7♠, 10♥ (no sequences, no flushes!)
+    // If mixing Top (A♠) + Left (A♥) were allowed, A♦ + A♠ + A♥ would make Trail of Aces!
+    // Under legal Cross rules, player CANNOT mix Top and Left, so best is Pair of Aces (A♦ + A♥ + 10♥ or A♦ + A♠ + 10♥).
+    const board = [
+      makeCard(14, 'spades', 'b0-'),
+      makeCard(14, 'hearts', 'b1-'),
+      makeCard(5, 'clubs', 'b2-'),
+      makeCard(11, 'diamonds', 'b3-'),
+      makeCard(2, 'clubs', 'b4-'),
+    ];
+    const hand = [
+      makeCard(14, 'diamonds', 'p0-'),
+      makeCard(7, 'spades', 'p1-'),
+      makeCard(9, 'hearts', 'p2-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, { variation: cross });
+    expect(ev.category).toBe('pair');
+    expect(ev.shortLabel).toContain('A-A');
+    expect(ev.chosenBoardLineLabel).toBe('Horizontal'); // A♦ + A♥ + J♦ beats A♦ + A♠ + 9♥!
+  });
+
+  it('activates Center Pivot Wild & strict 2+1 in Pivot Wild Cross (+)', () => {
+    const pivotCross = getVariationById('crucifix-pivot-wild');
+    // Center Pivot [2] is 6♠ -> every 6 is Wild!
+    const board = [
+      makeCard(10, 'hearts', 'b0-'),
+      makeCard(4, 'clubs', 'b1-'),
+      makeCard(6, 'spades', 'b2-'), // Center Pivot (Wild!)
+      makeCard(8, 'diamonds', 'b3-'),
+      makeCard(2, 'hearts', 'b4-'),
+    ];
+    const hand = [
+      makeCard(13, 'hearts', 'p0-'),
+      makeCard(13, 'clubs', 'p1-'),
+      makeCard(3, 'diamonds', 'p2-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, { variation: pivotCross });
+    expect(ev.category).toBe('trail');
+    expect(ev.shortLabel).toContain('K-K-K');
+    expect(ev.wildSubstitutions).toHaveLength(1);
+    expect(ev.bestCardIds).toContain('b2-spades-6');
+  });
+
+  it('enforces X-Cross diagonals & Center Hub Wild + Hukam Trump in Crossroads Hukam (X)', () => {
+    const xHukam = getVariationById('crossroads-x-hukam');
+    // Board: [0]=TL K♥, [1]=TR 2♣, [2]=Center 5♥ (Wild + ♥ Trump!), [3]=BL 9♦, [4]=BR 7♠
+    // Private: A♥, 4♣, 8♠
+    // Diagonal ↘ = [K♥, 5♥(Wild), 7♠] -> 1 Private (A♥) + 2 Board (K♥ + 5♥→Q♥) = Hukam Pure Seq A-K-Q ♥!
+    const board = [
+      makeCard(13, 'hearts', 'b0-'),
+      makeCard(2, 'clubs', 'b1-'),
+      makeCard(5, 'hearts', 'b2-'),
+      makeCard(9, 'diamonds', 'b3-'),
+      makeCard(7, 'spades', 'b4-'),
+    ];
+    const hand = [
+      makeCard(14, 'hearts', 'p0-'),
+      makeCard(4, 'clubs', 'p1-'),
+      makeCard(8, 'spades', 'p2-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, { variation: xHukam });
+    expect(ev.category).toBe('pure-sequence');
+    expect(ev.categoryLabel).toBe('Hukam Pure Seq');
+    expect(ev.chosenBoardLineLabel).toBe('Diagonal ↘');
+  });
+
+  it('prevents mixing Track A and Track B in Twin Tracks Omaha (dual-row)', () => {
+    const tracks = getVariationById('twin-tracks-omaha');
+    // Track A: [2♣, 5♦, 8♠], Track B: [12♦, 4♥, 9♣]
+    // Private: Q♠, Q♥, 3♣, 7♦ -> commits to Track B for Trail of Queens!
+    const board = [
+      makeCard(2, 'clubs', 'a0-'),
+      makeCard(5, 'diamonds', 'a1-'),
+      makeCard(8, 'spades', 'a2-'),
+      makeCard(12, 'diamonds', 'b0-'),
+      makeCard(4, 'hearts', 'b1-'),
+      makeCard(9, 'clubs', 'b2-'),
+    ];
+    const hand = [
+      makeCard(12, 'spades', 'p0-'),
+      makeCard(12, 'hearts', 'p1-'),
+      makeCard(3, 'clubs', 'p2-'),
+      makeCard(7, 'diamonds', 'p3-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, { variation: tracks });
+    expect(ev.category).toBe('trail');
+    expect(ev.shortLabel).toContain('Q-Q-Q');
+    expect(ev.chosenBoardLineLabel).toBe('Track B');
+  });
+
+  it('enforces connected downward paths on 1-2-3 Pyramid and rejects disconnected jumps', () => {
+    const pyramid = getVariationById('pyramid-climb');
+    // Peak[0]=2♣, Mid[1]=A♠, Mid[2]=5♦, Base[3]=7♥, Base[4]=10♣, Base[5]=A♥
+    // Notice Mid[1]=A♠ and Base[5]=A♥ are DISCONNECTED (no path has both [1] and [5]!)
+    // Private: A♦, 8♣, 4♠ -> CANNOT make Trail of Aces because [1] and [5] cannot be paired!
+    const board = [
+      makeCard(2, 'clubs', 'py0-'),
+      makeCard(14, 'spades', 'py1-'),
+      makeCard(5, 'diamonds', 'py2-'),
+      makeCard(7, 'hearts', 'py3-'),
+      makeCard(10, 'hearts', 'py4-'),
+      makeCard(14, 'hearts', 'py5-'),
+    ];
+    const hand = [
+      makeCard(14, 'diamonds', 'p0-'),
+      makeCard(8, 'clubs', 'p1-'),
+      makeCard(4, 'spades', 'p2-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, { variation: pyramid });
+    expect(ev.category).toBe('pair');
+    expect(ev.shortLabel).toContain('A-A');
+    expect(ev.chosenBoardLineLabel).toBe('Center-Left'); // A♦ + A♠ + 10♥ (kicker 10)
+  });
+
+  it('enforces 8 straight lines on 3x3 Matrix and rejects non-collinear board squares', () => {
+    const matrix = getVariationById('matrix-3x3-lines');
+    // 3x3 Grid (no 3-card sequences or flushes possible with private hand!):
+    // [0]=A♠, [1]=2♣, [2]=5♦
+    // [3]=4♥, [4]=7♣, [5]=A♥   <- [0] and [5] are NOT collinear!
+    // [6]=10♦, [7]=8♠, [8]=2♥
+    // Private: A♦, 11♠ -> CANNOT combine [0] A♠ + [5] A♥ for Trail! Best is Pair of Aces via Col 1 (A♦ + A♠ + 10♦)!
+    const board = [
+      makeCard(14, 'spades', 'g0-'),
+      makeCard(2, 'clubs', 'g1-'),
+      makeCard(5, 'diamonds', 'g2-'),
+      makeCard(4, 'hearts', 'g3-'),
+      makeCard(7, 'clubs', 'g4-'),
+      makeCard(14, 'hearts', 'g5-'),
+      makeCard(10, 'clubs', 'g6-'),
+      makeCard(8, 'spades', 'g7-'),
+      makeCard(2, 'hearts', 'g8-'),
+    ];
+    const hand = [makeCard(14, 'diamonds', 'p0-'), makeCard(11, 'spades', 'p1-')];
+    const ev = evaluatePlayerHand(hand, board, { variation: matrix });
+    expect(ev.category).toBe('pair');
+    expect(ev.shortLabel).toContain('A-A');
+    expect(ev.chosenBoardLineLabel).toBe('Col 1'); // A♦ + A♠ + 10♣ (kicker 10!)
+  });
+
+  it('bans Poisoned Rank cards in Zeher (Poison) Board and falls back gracefully when unavoidable', () => {
+    const poisonVar = getVariationById('poison-board-omaha');
+    const poisonCard = makeCard(14, 'clubs', 'oj-'); // Aces are POISONED / DEAD!
+    const board = [
+      makeCard(14, 'spades', 'b0-'), // DEAD
+      makeCard(9, 'hearts', 'b1-'),
+      makeCard(8, 'hearts', 'b2-'),
+      makeCard(2, 'clubs', 'b3-'),
+    ];
+    // Private has pocket Aces (DEAD!) + 10♥ (clean!)
+    // Must reject A-A-A Trail and instead build clean 10♥-9♥-8♥ Pure Sequence!
+    const hand = [
+      makeCard(14, 'hearts', 'p0-'),
+      makeCard(14, 'diamonds', 'p1-'),
+      makeCard(10, 'hearts', 'p2-'),
+    ];
+    const ev = evaluatePlayerHand(hand, board, {
+      variation: poisonVar,
+      openJokerCard: poisonCard,
+    });
+    expect(ev.category).toBe('pure-sequence');
+    expect(ev.shortLabel).toContain('10-9-8');
+    expect(ev.poisonedCardIds).toContain('p0-hearts-14');
+    expect(ev.poisonedCardIds).toContain('b0-spades-14');
+
+    // Graceful fallback if every private card is poisoned
+    const allPoisonedHand = [
+      makeCard(14, 'hearts', 'ap0-'),
+      makeCard(14, 'diamonds', 'ap1-'),
+    ];
+    const fallbackEv = evaluatePlayerHand(allPoisonedHand, board, {
+      variation: poisonVar,
+      openJokerCard: poisonCard,
+    });
+    expect(fallbackEv.bestCardIds).toHaveLength(3);
+  });
+
+  it('triggers Felt Kiss wilds ONLY when the open Cross contains a board pair', () => {
+    const feltKiss = getVariationById('felt-kiss-board');
+    // Unpaired Cross -> 0 wilds
+    const unpairedBoard = [
+      makeCard(13, 'spades', 'u0-'),
+      makeCard(9, 'hearts', 'u1-'),
+      makeCard(6, 'clubs', 'u2-'),
+      makeCard(4, 'diamonds', 'u3-'),
+      makeCard(2, 'spades', 'u4-'),
+    ];
+    const hand = [
+      makeCard(9, 'clubs', 'p0-'),
+      makeCard(14, 'diamonds', 'p1-'),
+      makeCard(7, 'hearts', 'p2-'),
+    ];
+    const evNatural = evaluatePlayerHand(hand, unpairedBoard, { variation: feltKiss });
+    expect(evNatural.wildSubstitutions).toHaveLength(0);
+    expect(evNatural.category).toBe('pair');
+
+    // Paired Cross (two 9s on board: [1] 9♥ and [4] 9♦) -> every 9 turns Wild!
+    const pairedBoard = [
+      makeCard(13, 'spades', 'k0-'),
+      makeCard(9, 'hearts', 'k1-'),
+      makeCard(6, 'clubs', 'k2-'),
+      makeCard(4, 'diamonds', 'k3-'),
+      makeCard(9, 'diamonds', 'k4-'),
+    ];
+    const evKiss = evaluatePlayerHand(hand, pairedBoard, { variation: feltKiss });
+    expect(evKiss.wildSubstitutions.length).toBeGreaterThanOrEqual(2);
+    expect(evKiss.category).toBe('trail');
+    expect(evKiss.shortLabel).toContain('A-A-A');
+  });
+
+  it('runs Grandmaster’s Gauntlet with 3x3 Matrix, Hub Wild/Hukam, Wrap/Skip, and 2 Swaps', () => {
+    const deal = dealGame({
+      variationId: 'grandmaster-gauntlet',
+      playerCount: 4,
+      cardsPerPlayer: 4,
+      seed: 2026,
+    });
+    expect(deal.communityCards).toHaveLength(9);
+    expect(deal.players[0].cards).toHaveLength(4);
+    expect(deal.players[0].evaluation.chosenBoardLineLabel).toBeTruthy();
+
+    // Perform 2 interactive swaps cleanly
+    const swap1 = swapPlayerCard(deal, 'player-0', deal.players[0].cards[0].id);
+    expect(swap1.players[0].swapCount).toBe(1);
+    const swap2 = swapPlayerCard(swap1, 'player-0', swap1.players[0].cards[1].id);
+    expect(swap2.players[0].swapCount).toBe(2);
+    // 3rd swap is blocked
+    const swap3 = swapPlayerCard(swap2, 'player-0', swap2.players[0].cards[2].id);
+    expect(swap3).toBe(swap2);
   });
 });

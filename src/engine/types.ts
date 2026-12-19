@@ -39,6 +39,8 @@ export interface EvaluatedHand {
   bestCardIds: string[];
   wildSubstitutions: WildSubstitution[];
   number999Value?: number;
+  chosenBoardLineLabel?: string;
+  poisonedCardIds?: string[];
 }
 
 export type VariationCategory =
@@ -48,7 +50,23 @@ export type VariationCategory =
   | 'multi-card'
   | 'community';
 
-export type DifficultyLevel = 'Beginner' | 'Medium' | 'Complex';
+export type DifficultyLevel = 'Beginner' | 'Medium' | 'Complex' | 'Super Complex';
+
+export type BoardLayout =
+  | 'row'
+  | 'cross'
+  | 'x-cross'
+  | 'dual-row'
+  | 'pyramid'
+  | 'grid-3x3';
+
+export type BoardWildMode =
+  | 'lowest-board-rank'
+  | 'highest-board-rank'
+  | 'center-pivot-rank'
+  | 'center-pivot-hukam'
+  | 'board-pair-wild'
+  | 'peak-card-wild';
 
 export type OpenJokerMode =
   | 'rank'
@@ -64,7 +82,8 @@ export type OpenJokerMode =
   | 'digit-9'
   | 'digit-7'
   | 'bj-wild'
-  | 'baccarat-wild';
+  | 'baccarat-wild'
+  | 'poison-rank';
 
 export type PersonalWildMode =
   | 'lowest'
@@ -81,7 +100,8 @@ export type BoardConstraint =
   | 'any'
   | 'exact-2-private-1-board'
   | 'exact-1-private-2-board'
-  | 'at-least-1-private';
+  | 'at-least-1-private'
+  | 'at-least-1-each';
 
 export type ScoringMode =
   | 'standard'
@@ -133,6 +153,8 @@ export interface VariationDefinition {
   maxSwaps?: number;
   omahaConstraint?: boolean;
   boardConstraint?: BoardConstraint;
+  boardLayout?: BoardLayout;
+  boardWildMode?: BoardWildMode;
   scoringMode?: ScoringMode;
   pointSumAceValue?: 1 | 11 | 14;
   wildRanks?: Rank[];

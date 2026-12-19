@@ -131,7 +131,13 @@ function buildWinnerExplanation(
 
     const highLabel = highWinners[0].evaluation.shortLabel;
     const lowLabel = lowWinners[0].evaluation.shortLabel;
-    return `Split Pot! ${formatNameList(highWinners)} ${winVerb(highWinners)} HIGH with ${highLabel}, and ${formatNameList(lowWinners)} ${winVerb(lowWinners)} LOW with ${lowLabel}!`;
+    const highLine = highWinners[0].evaluation.chosenBoardLineLabel
+      ? ` on ${highWinners[0].evaluation.chosenBoardLineLabel}`
+      : '';
+    const lowLine = lowWinners[0].evaluation.chosenBoardLineLabel
+      ? ` on ${lowWinners[0].evaluation.chosenBoardLineLabel}`
+      : '';
+    return `Split Pot! ${formatNameList(highWinners)} ${winVerb(highWinners)} HIGH with ${highLabel}${highLine}, and ${formatNameList(lowWinners)} ${winVerb(lowWinners)} LOW with ${lowLabel}${lowLine}!`;
   }
 
   const winners = players.filter((p) => winnerIds.includes(p.id));
@@ -155,6 +161,7 @@ function buildWinnerExplanation(
 
   const runEval = runnerUp.evaluation;
   const beatTarget = `${possessive(runnerUp.name)} ${runEval.shortLabel}`;
+  const lineTag = topEval.chosenBoardLineLabel ? ` (via ${topEval.chosenBoardLineLabel})` : '';
 
   const scoringMode =
     variation.scoringMode ??
@@ -199,7 +206,7 @@ function buildWinnerExplanation(
   }
 
   if (variation.isLowball) {
-    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}, beating ${beatTarget} — lowest hand takes the pot!`;
+    return `${winner.name} ${winVerb(winners)} ${variation.name} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} — lowest hand takes the pot!`;
   }
 
   if (
@@ -207,11 +214,13 @@ function buildWinnerExplanation(
     topEval.category === 'pure-sequence' &&
     runEval.category === 'trail'
   ) {
-    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Pure Sequence outranks Trail under Three Card Poker rules!`;
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} — Pure Sequence outranks Trail here!`;
   }
 
   if (
     (variation.fixedTrumpSuit ||
+      variation.boardWildMode === 'center-pivot-hukam' ||
+      variation.boardWildMode === 'peak-card-wild' ||
       variation.openJokerMode === 'hukam' ||
       variation.openJokerMode === 'hukam-only' ||
       variation.openJokerMode === 'hukam-neighbors' ||
@@ -219,7 +228,7 @@ function buildWinnerExplanation(
     topEval.categoryLabel !== runEval.categoryLabel &&
     (topEval.categoryLabel === 'Hukam Pure Seq' || topEval.categoryLabel === 'Hukam Color')
   ) {
-    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Hukam trump suit outranks ${runEval.categoryLabel}!`;
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} — Hukam trump suit outranks ${runEval.categoryLabel}!`;
   }
 
   if (
@@ -227,25 +236,25 @@ function buildWinnerExplanation(
     topEval.category === 'color' &&
     runEval.category === 'sequence'
   ) {
-    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} — Color outranks Sequence here!`;
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} — Color outranks Sequence here!`;
   }
 
   if (topEval.category !== runEval.category) {
-    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} (${topEval.categoryLabel} outranks ${runEval.categoryLabel}).`;
+    return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} (${topEval.categoryLabel} outranks ${runEval.categoryLabel}).`;
   }
 
   switch (topEval.category) {
     case 'trail':
-      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} on a higher Trail!`;
+      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} on a higher Trail!`;
     case 'pure-sequence':
     case 'sequence':
-      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} on a stronger sequence!`;
+      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} on a stronger sequence!`;
     case 'color':
-      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} on higher cards!`;
+      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} on higher cards!`;
     case 'pair':
-      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} on a higher pair or kicker!`;
+      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} on a higher pair or kicker!`;
     default:
-      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}, beating ${beatTarget} on a higher card!`;
+      return `${winner.name} ${winVerb(winners)} with ${topEval.shortLabel}${lineTag}, beating ${beatTarget} on a higher card!`;
   }
 }
 

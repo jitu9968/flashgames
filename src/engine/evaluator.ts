@@ -1,5 +1,6 @@
 import type {
   BoardConstraint,
+  BoardLayout,
   Card,
   EvaluatedHand,
   HandCategory,
@@ -587,6 +588,13 @@ function getWildSourceLabel(variation: VariationDefinition): string {
     case 'blackjack-21-joker':
       return '21 Wild';
     default:
+      if (variation.boardWildMode === 'center-pivot-rank' || variation.boardWildMode === 'center-pivot-hukam') {
+        return 'Pivot Wild';
+      }
+      if (variation.boardWildMode === 'peak-card-wild') return 'Summit Wild';
+      if (variation.boardWildMode === 'board-pair-wild') return 'Felt Kiss Wild';
+      if (variation.boardWildMode === 'lowest-board-rank') return 'Board Low Wild';
+      if (variation.boardWildMode === 'highest-board-rank') return 'Board High Wild';
       if (variation.openJokerMode === 'suit') return 'Suit Wild';
       if (variation.openJokerMode === 'plus-one-and-rank') return 'Up-Ladder Wild';
       if (variation.openJokerMode === 'minus-one-and-rank') return 'Down-Ladder Wild';
@@ -599,7 +607,9 @@ function getWildSourceLabel(variation: VariationDefinition): string {
       if (variation.openJokerMode === 'digit-7') return '777 Wild';
       if (variation.openJokerMode === 'baccarat-wild') return 'Baccarat Wild';
       if (variation.wildSuits && variation.wildSuits.length > 0) return 'Wild Suit';
-      if (variation.hasOpenJokerCard) return variation.isLowball ? 'Lowball Wild' : 'Open Joker';
+      if (variation.hasOpenJokerCard && variation.openJokerMode !== 'poison-rank') {
+        return variation.isLowball ? 'Lowball Wild' : 'Open Joker';
+      }
       if (variation.hasDealerWildRank) return 'Picked Wild';
       if (variation.personalWildMode === 'lowest') return 'Lowest Card Wild';
       if (variation.personalWildMode === 'highest') return 'Highest Card Wild';
@@ -1567,14 +1577,168 @@ function evaluateBaccaratSubset(
   };
 }
 
+// ---------- STRUCTURED OPEN-BOARD TOPOLOGIES & DYNAMIC BOARD RULES ----------
+
+export interface BoardLine {
+  label: string;
+  cards: Card[];
+}
+
+export function getBoardLines(communityCards: Card[], layout?: BoardLayout): BoardLine[] {
+  if (!layout || layout === 'row' || communityCards.length === 0) {
+    return communityCards.length > 0 ? [{ label: 'Board', cards: communityCards }] : [];
+  }
+
+  if (layout === 'cross' && communityCards.length >= 5) {
+    // [0]=Top, [1]=Left, [2]=Center Pivot, [3]=Right, [4]=Bottom
+    return [
+      { label: 'Horizontal', cards: [communityCards[1], communityCards[2], communityCards[3]] },
+      { label: 'Vertical', cards: [communityCards[0], communityCards[2], communityCards[4]] },
+    ];
+  }
+
+  if (layout === 'x-cross' && communityCards.length >= 5) {
+    // [0]=TL, [1]=TR, [2]=Center Pivot, [3]=BL, [4]=BR
+    return [
+      { label: 'Diagonal ↘', cards: [communityCards[0], communityCards[2], communityCards[4]] },
+      { label: 'Diagonal ↙', cards: [communityCards[1], communityCards[2], communityCards[3]] },
+    ];
+  }
+
+  if (layout === 'dual-row' && communityCards.length >= 6) {
+    return [
+      { label: 'Track A', cards: [communityCards[0], communityCards[1], communityCards[2]] },
+      { label: 'Track B', cards: [communityCards[3], communityCards[4], communityCards[5]] },
+    ];
+  }
+
+  if (layout === 'pyramid' && communityCards.length >= 6) {
+    // Peak [0], Mid [1,2], Base [3,4,5] -> 4 connected downward paths
+    return [
+      { label: 'Left Edge', cards: [communityCards[0], communityCards[1], communityCards[3]] },
+      { label: 'Center-Left', cards: [communityCards[0], communityCards[1], communityCards[4]] },
+      { label: 'Center-Right', cards: [communityCards[0], communityCards[2], communityCards[4]] },
+      { label: 'Right Edge', cards: [communityCards[0], communityCards[2], communityCards[5]] },
+    ];
+  }
+
+  if (layout === 'grid-3x3' && communityCards.length >= 9) {
+    return [
+      { label: 'Row 1', cards: [communityCards[0], communityCards[1], communityCards[2]] },
+      { label: 'Row 2', cards: [communityCards[3], communityCards[4], communityCards[5]] },
+      { label: 'Row 3', cards: [communityCards[6], communityCards[7], communityCards[8]] },
+      { label: 'Col 1', cards: [communityCards[0], communityCards[3], communityCards[6]] },
+      { label: 'Col 2', cards: [communityCards[1], communityCards[4], communityCards[7]] },
+      { label: 'Col 3', cards: [communityCards[2], communityCards[5], communityCards[8]] },
+      { label: 'Diag ↘', cards: [communityCards[0], communityCards[4], communityCards[8]] },
+      { label: 'Diag ↙', cards: [communityCards[2], communityCards[4], communityCards[6]] },
+    ];
+  }
+
+  return [{ label: 'Board', cards: communityCards }];
+}
+
+export function getBoardPivotCard(communityCards: Card[], layout?: BoardLayout): Card | null {
+  if (communityCards.length === 0) return null;
+  if ((layout === 'cross' || layout === 'x-cross') && communityCards.length >= 5) {
+    return communityCards[2];
+  }
+  if (layout === 'grid-3x3' && communityCards.length >= 9) {
+    return communityCards[4];
+  }
+  if (layout === 'pyramid' && communityCards.length >= 1) {
+    return communityCards[0];
+  }
+  return null;
+}
+
+export function getBoardDynamicWildRanks(
+  communityCards: Card[],
+  variation: VariationDefinition
+): Rank[] {
+  const mode = variation.boardWildMode;
+  if (!mode || communityCards.length === 0) return [];
+  const normalBoard = communityCards.filter((c) => !c.isPrintedJoker && c.rank !== 0);
+  if (normalBoard.length === 0) return [];
+
+  if (mode === 'lowest-board-rank') {
+    const minRank = Math.min(...normalBoard.map((c) => c.rank as Rank)) as Rank;
+    return [minRank];
+  }
+  if (mode === 'highest-board-rank') {
+    const maxRank = Math.max(...normalBoard.map((c) => c.rank as Rank)) as Rank;
+    return [maxRank];
+  }
+  if (mode === 'center-pivot-rank' || mode === 'center-pivot-hukam') {
+    const pivot = getBoardPivotCard(communityCards, variation.boardLayout);
+    if (pivot && pivot.rank !== 0) return [pivot.rank as Rank];
+    return [];
+  }
+  if (mode === 'peak-card-wild') {
+    const peak = communityCards[0];
+    if (peak && peak.rank !== 0) return [peak.rank as Rank];
+    return [];
+  }
+  if (mode === 'board-pair-wild') {
+    const counts = new Map<Rank, number>();
+    for (const c of normalBoard) {
+      const r = c.rank as Rank;
+      counts.set(r, (counts.get(r) ?? 0) + 1);
+    }
+    const pairedRanks: Rank[] = [];
+    for (const [r, cnt] of counts.entries()) {
+      if (cnt >= 2) pairedRanks.push(r);
+    }
+    return pairedRanks.sort((a, b) => b - a);
+  }
+
+  return [];
+}
+
+export function getBoardDynamicHukamSuit(
+  communityCards: Card[],
+  variation: VariationDefinition
+): Suit | null {
+  const mode = variation.boardWildMode;
+  if (mode === 'center-pivot-hukam') {
+    const pivot = getBoardPivotCard(communityCards, variation.boardLayout);
+    if (pivot && pivot.suit !== 'joker') return pivot.suit;
+  }
+  if (mode === 'peak-card-wild') {
+    const peak = communityCards[0];
+    if (peak && peak.suit !== 'joker') return peak.suit;
+  }
+  return null;
+}
+
+export function getPoisonRank(
+  openJokerCard: Card | null | undefined,
+  variation: VariationDefinition
+): Rank | null {
+  if (
+    variation.hasOpenJokerCard &&
+    variation.openJokerMode === 'poison-rank' &&
+    openJokerCard &&
+    openJokerCard.rank !== 0
+  ) {
+    return openJokerCard.rank as Rank;
+  }
+  return null;
+}
+
 // ---------- SUBSET ENUMERATION WITH BOARD CONSTRAINTS ----------
 
-function collectCandidateSubsets(
+interface CandidateSubset {
+  cards: Card[];
+  boardLineLabel?: string;
+}
+
+function collectRawSubsetsForBoard(
   playerCards: Card[],
-  communityCards: Card[],
+  boardCards: Card[],
   constraint: BoardConstraint
 ): Card[][] {
-  const pool = communityCards.length > 0 ? [...playerCards, ...communityCards] : [...playerCards];
+  const pool = boardCards.length > 0 ? [...playerCards, ...boardCards] : [...playerCards];
   if (pool.length === 2) {
     return [[pool[0], pool[1]]];
   }
@@ -1584,12 +1748,12 @@ function collectCandidateSubsets(
   if (
     constraint === 'exact-2-private-1-board' &&
     playerCards.length >= 2 &&
-    communityCards.length >= 1
+    boardCards.length >= 1
   ) {
     for (let i = 0; i < playerCards.length - 1; i++) {
       for (let j = i + 1; j < playerCards.length; j++) {
-        for (let k = 0; k < communityCards.length; k++) {
-          subsets.push([playerCards[i], playerCards[j], communityCards[k]]);
+        for (let k = 0; k < boardCards.length; k++) {
+          subsets.push([playerCards[i], playerCards[j], boardCards[k]]);
         }
       }
     }
@@ -1599,20 +1763,48 @@ function collectCandidateSubsets(
   if (
     constraint === 'exact-1-private-2-board' &&
     playerCards.length >= 1 &&
-    communityCards.length >= 2
+    boardCards.length >= 2
   ) {
     for (let i = 0; i < playerCards.length; i++) {
-      for (let j = 0; j < communityCards.length - 1; j++) {
-        for (let k = j + 1; k < communityCards.length; k++) {
-          subsets.push([playerCards[i], communityCards[j], communityCards[k]]);
+      for (let j = 0; j < boardCards.length - 1; j++) {
+        for (let k = j + 1; k < boardCards.length; k++) {
+          subsets.push([playerCards[i], boardCards[j], boardCards[k]]);
         }
       }
     }
     return subsets;
   }
 
+  if (
+    constraint === 'at-least-1-each' &&
+    playerCards.length >= 1 &&
+    boardCards.length >= 1
+  ) {
+    // 2 Private + 1 Board
+    if (playerCards.length >= 2) {
+      for (let i = 0; i < playerCards.length - 1; i++) {
+        for (let j = i + 1; j < playerCards.length; j++) {
+          for (let k = 0; k < boardCards.length; k++) {
+            subsets.push([playerCards[i], playerCards[j], boardCards[k]]);
+          }
+        }
+      }
+    }
+    // 1 Private + 2 Board
+    if (boardCards.length >= 2) {
+      for (let i = 0; i < playerCards.length; i++) {
+        for (let j = 0; j < boardCards.length - 1; j++) {
+          for (let k = j + 1; k < boardCards.length; k++) {
+            subsets.push([playerCards[i], boardCards[j], boardCards[k]]);
+          }
+        }
+      }
+    }
+    if (subsets.length > 0) return subsets;
+  }
+
   const privateIds = new Set(playerCards.map((c) => c.id));
-  const requirePrivate = constraint === 'at-least-1-private' && communityCards.length > 0;
+  const requirePrivate = constraint === 'at-least-1-private' && boardCards.length > 0;
   const n = pool.length;
 
   for (let i = 0; i < n - 2; i++) {
@@ -1634,6 +1826,48 @@ function collectCandidateSubsets(
   return subsets;
 }
 
+function collectCandidateSubsets(
+  playerCards: Card[],
+  communityCards: Card[],
+  constraint: BoardConstraint,
+  boardLayout?: BoardLayout,
+  poisonRank: Rank | null = null
+): CandidateSubset[] {
+  let candidates: CandidateSubset[] = [];
+
+  if (boardLayout && boardLayout !== 'row' && communityCards.length > 0) {
+    const lines = getBoardLines(communityCards, boardLayout);
+    const seenKeys = new Set<string>();
+    for (const line of lines) {
+      const lineSubsets = collectRawSubsetsForBoard(playerCards, line.cards, constraint);
+      for (const cards of lineSubsets) {
+        const key =
+          cards.length === 3
+            ? `${cards[0].id}|${cards[1].id}|${cards[2].id}`
+            : `${cards[0].id}|${cards[1].id}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        candidates.push({ cards, boardLineLabel: line.label });
+      }
+    }
+  } else {
+    const raw = collectRawSubsetsForBoard(playerCards, communityCards, constraint);
+    candidates = raw.map((cards) => ({ cards }));
+  }
+
+  if (poisonRank !== null && candidates.length > 0) {
+    let minPoisonCount = Infinity;
+    const counted = candidates.map((cand) => {
+      const pCount = cand.cards.reduce((acc, c) => acc + (c.rank === poisonRank ? 1 : 0), 0);
+      if (pCount < minPoisonCount) minPoisonCount = pCount;
+      return { cand, pCount };
+    });
+    return counted.filter((item) => item.pCount === minPoisonCount).map((item) => item.cand);
+  }
+
+  return candidates;
+}
+
 export interface EvaluationContext {
   variation: VariationDefinition;
   openJokerCard?: Card | null;
@@ -1642,6 +1876,7 @@ export interface EvaluationContext {
 
 function getStandardWildIds(
   playerCards: Card[],
+  communityCards: Card[],
   pool: Card[],
   ctx: EvaluationContext
 ): Set<string> {
@@ -1676,6 +1911,17 @@ function getStandardWildIds(
     for (const c of pool) {
       if (variation.wildCards.some((wc) => wc.rank === c.rank && wc.suit === c.suit)) {
         wildIds.add(c.id);
+      }
+    }
+  }
+
+  // Dynamic open-board wild ranks (Center Pivot, Summit Peak, Board Lowest/Highest, Felt Kiss Pair)
+  if (variation.boardWildMode && communityCards.length > 0) {
+    const dynRanks = getBoardDynamicWildRanks(communityCards, variation);
+    if (dynRanks.length > 0) {
+      const dynSet = new Set<number>(dynRanks);
+      for (const c of pool) {
+        if (dynSet.has(c.rank)) wildIds.add(c.id);
       }
     }
   }
@@ -1724,8 +1970,8 @@ function getStandardWildIds(
       for (const c of pool) {
         if (c.suit === openJokerCard.suit) wildIds.add(c.id);
       }
-    } else if (mode === 'hukam-only') {
-      // Pure trump suit only — no wildcards added
+    } else if (mode === 'hukam-only' || mode === 'poison-rank') {
+      // Pure trump suit or Poison/Dead rank — no wildcards added
     } else if (mode === 'neighbors' || mode === 'hukam-neighbors') {
       const [belowRank, aboveRank] = getNeighborRanks(ojRank);
       for (const c of pool) {
@@ -1804,17 +2050,25 @@ function isBetterEvaluation(cand: EvaluatedHand, currentBest: EvaluatedHand | nu
 }
 
 function evaluateSubsetsWithWilds(
-  subsets: Card[][],
+  subsets: CandidateSubset[],
   wildIds: Set<string>,
   variation: VariationDefinition,
-  opts: RankOpts
+  opts: RankOpts,
+  poisonedCardIds?: string[]
 ): EvaluatedHand {
   let best: EvaluatedHand | null = null;
-  for (const subset of subsets) {
+  for (const candidate of subsets) {
+    const subset = candidate.cards;
     const ev =
       subset.length === 2
         ? evaluateSubset2([subset[0], subset[1]], wildIds, variation, opts)
         : evaluateSubset3([subset[0], subset[1], subset[2]], wildIds, variation, opts);
+    if (candidate.boardLineLabel) {
+      ev.chosenBoardLineLabel = candidate.boardLineLabel;
+    }
+    if (poisonedCardIds && poisonedCardIds.length > 0) {
+      ev.poisonedCardIds = poisonedCardIds;
+    }
     if (isBetterEvaluation(ev, best)) {
       best = ev;
     }
@@ -1841,6 +2095,10 @@ export function evaluatePlayerHand(
     variation.boardConstraint ??
     (variation.omahaConstraint ? 'exact-2-private-1-board' : 'any');
 
+  const poisonRank = getPoisonRank(openJokerCard, variation);
+  const poisonedCardIds =
+    poisonRank !== null ? pool.filter((c) => c.rank === poisonRank).map((c) => c.id) : undefined;
+
   if (scoringMode === '999') {
     const isWild999 = variation.id === '999-joker' || variation.openJokerMode === 'digit-9';
     return evaluate999Hand(pool, openJokerCard, isWild999);
@@ -1856,40 +2114,72 @@ export function evaluatePlayerHand(
     return evaluate555Hand(pool);
   }
   if (scoringMode === 'blackjack-21') {
-    const subsets = collectCandidateSubsets(playerCards, communityCards, boardConstraint);
+    const subsets = collectCandidateSubsets(
+      playerCards,
+      communityCards,
+      boardConstraint,
+      variation.boardLayout,
+      poisonRank
+    );
     const hasWild = variation.openJokerMode === 'bj-wild' || variation.hasOpenJokerCard;
     let best: EvaluatedHand | null = null;
     for (const sub of subsets) {
-      const ev = evaluateBlackjackSubset(sub, openJokerCard, hasWild);
+      const ev = evaluateBlackjackSubset(sub.cards, openJokerCard, hasWild);
+      if (sub.boardLineLabel) ev.chosenBoardLineLabel = sub.boardLineLabel;
+      if (poisonedCardIds && poisonedCardIds.length > 0) ev.poisonedCardIds = poisonedCardIds;
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
   }
   if (scoringMode === '27-flash') {
-    const subsets = collectCandidateSubsets(playerCards, communityCards, boardConstraint);
+    const subsets = collectCandidateSubsets(
+      playerCards,
+      communityCards,
+      boardConstraint,
+      variation.boardLayout,
+      poisonRank
+    );
     const hasWild = variation.hasOpenJokerCard;
     let best: EvaluatedHand | null = null;
     for (const sub of subsets) {
-      const ev = evaluate27Subset(sub, openJokerCard, hasWild);
+      const ev = evaluate27Subset(sub.cards, openJokerCard, hasWild);
+      if (sub.boardLineLabel) ev.chosenBoardLineLabel = sub.boardLineLabel;
+      if (poisonedCardIds && poisonedCardIds.length > 0) ev.poisonedCardIds = poisonedCardIds;
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
   }
   if (scoringMode === 'point-sum') {
-    const subsets = collectCandidateSubsets(playerCards, communityCards, boardConstraint);
+    const subsets = collectCandidateSubsets(
+      playerCards,
+      communityCards,
+      boardConstraint,
+      variation.boardLayout,
+      poisonRank
+    );
     let best: EvaluatedHand | null = null;
     for (const sub of subsets) {
-      const ev = evaluatePointSumSubset(sub, variation);
+      const ev = evaluatePointSumSubset(sub.cards, variation);
+      if (sub.boardLineLabel) ev.chosenBoardLineLabel = sub.boardLineLabel;
+      if (poisonedCardIds && poisonedCardIds.length > 0) ev.poisonedCardIds = poisonedCardIds;
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
   }
   if (scoringMode === 'baccarat-9') {
-    const subsets = collectCandidateSubsets(playerCards, communityCards, boardConstraint);
+    const subsets = collectCandidateSubsets(
+      playerCards,
+      communityCards,
+      boardConstraint,
+      variation.boardLayout,
+      poisonRank
+    );
     const hasWild = variation.openJokerMode === 'baccarat-wild' || variation.hasOpenJokerCard;
     let best: EvaluatedHand | null = null;
     for (const sub of subsets) {
-      const ev = evaluateBaccaratSubset(sub, openJokerCard, hasWild);
+      const ev = evaluateBaccaratSubset(sub.cards, openJokerCard, hasWild);
+      if (sub.boardLineLabel) ev.chosenBoardLineLabel = sub.boardLineLabel;
+      if (poisonedCardIds && poisonedCardIds.length > 0) ev.poisonedCardIds = poisonedCardIds;
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
@@ -1901,8 +2191,11 @@ export function evaluatePlayerHand(
     variation.openJokerMode === 'hukam-only' ||
     variation.openJokerMode === 'hukam-neighbors';
 
+  const dynamicBoardHukam = getBoardDynamicHukamSuit(communityCards, variation);
+
   const hukamSuit: Suit | null =
     variation.fixedTrumpSuit ??
+    dynamicBoardHukam ??
     (isHukamMode && openJokerCard && openJokerCard.suit !== 'joker' ? openJokerCard.suit : null);
 
   const opts: RankOpts = {
@@ -1916,8 +2209,14 @@ export function evaluatePlayerHand(
     aceLowOnly: Boolean(variation.aceLowOnly),
   };
 
-  const subsets = collectCandidateSubsets(playerCards, communityCards, boardConstraint);
-  const baseWildIds = getStandardWildIds(playerCards, pool, ctx);
+  const subsets = collectCandidateSubsets(
+    playerCards,
+    communityCards,
+    boardConstraint,
+    variation.boardLayout,
+    poisonRank
+  );
+  const baseWildIds = getStandardWildIds(playerCards, communityCards, pool, ctx);
 
   const pMode =
     variation.personalWildMode ??
@@ -1938,10 +2237,16 @@ export function evaluatePlayerHand(
 
     const pairGroups = Array.from(rankCounts.values()).filter((list) => list.length >= 2);
     if (pairGroups.length === 0) {
-      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts, poisonedCardIds);
     }
 
-    let best: EvaluatedHand | null = evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+    let best: EvaluatedHand | null = evaluateSubsetsWithWilds(
+      subsets,
+      baseWildIds,
+      variation,
+      opts,
+      poisonedCardIds
+    );
 
     if (pMode === 'double-kiss' && pairGroups.length >= 2) {
       // Pick 1 wild card from each of 2 distinct paired ranks (try all pairs of groups & suit options)
@@ -1950,7 +2255,7 @@ export function evaluatePlayerHand(
           for (const c1 of pairGroups[g1]) {
             for (const c2 of pairGroups[g2]) {
               const wildSet = new Set<string>([...baseWildIds, c1.id, c2.id]);
-              const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+              const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
               if (isBetterEvaluation(ev, best)) best = ev;
             }
           }
@@ -1962,7 +2267,7 @@ export function evaluatePlayerHand(
     for (const group of pairGroups) {
       for (const candidateWild of group) {
         const wildSet = new Set<string>([...baseWildIds, candidateWild.id]);
-        const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+        const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
         if (isBetterEvaluation(ev, best)) best = ev;
       }
     }
@@ -1975,7 +2280,7 @@ export function evaluatePlayerHand(
       .sort((a, b) => a.rank - b.rank);
 
     if (normalCards.length === 0) {
-      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts, poisonedCardIds);
     }
 
     const targetRank =
@@ -1989,7 +2294,7 @@ export function evaluatePlayerHand(
     let best: EvaluatedHand | null = null;
     for (const cand of candidates) {
       const wildSet = new Set<string>([...baseWildIds, cand.id]);
-      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
@@ -2004,17 +2309,17 @@ export function evaluatePlayerHand(
     if (blacks.length === 1) loneCandidates.push(blacks[0]);
 
     if (loneCandidates.length === 0) {
-      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts, poisonedCardIds);
     }
     if (loneCandidates.length === 1) {
       const wildSet = new Set<string>([...baseWildIds, loneCandidates[0].id]);
-      return evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+      return evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
     }
     // 2-card hand with 1 red + 1 black: strictly 1 card turns wild, pick whichever is better
     let best: EvaluatedHand | null = null;
     for (const cand of loneCandidates) {
       const wildSet = new Set<string>([...baseWildIds, cand.id]);
-      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
@@ -2033,17 +2338,23 @@ export function evaluatePlayerHand(
     }
 
     if (touching.size === 0) {
-      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+      return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts, poisonedCardIds);
     }
 
-    let best: EvaluatedHand | null = evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+    let best: EvaluatedHand | null = evaluateSubsetsWithWilds(
+      subsets,
+      baseWildIds,
+      variation,
+      opts,
+      poisonedCardIds
+    );
     for (const cand of touching.values()) {
       const wildSet = new Set<string>([...baseWildIds, cand.id]);
-      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts);
+      const ev = evaluateSubsetsWithWilds(subsets, wildSet, variation, opts, poisonedCardIds);
       if (isBetterEvaluation(ev, best)) best = ev;
     }
     return best!;
   }
 
-  return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts);
+  return evaluateSubsetsWithWilds(subsets, baseWildIds, variation, opts, poisonedCardIds);
 }

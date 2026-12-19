@@ -51,6 +51,8 @@ const HEADER_DIFFICULTY_PILL: Record<DifficultyLevel, string> = {
   Beginner: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
   Medium: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
   Complex: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+  'Super Complex':
+    'bg-fuchsia-500/25 text-fuchsia-100 border-fuchsia-400/55 shadow-[0_0_10px_rgba(217,70,239,0.28)]',
 };
 
 const DEMO_SPEED_MS: Record<DemoSpeed, number> = {
@@ -393,18 +395,18 @@ export default function App() {
   return (
     <div className="min-h-dvh flex flex-col">
       {/* SLEEK COMPACT TOP HEADER (56px) */}
-      <header className="sticky top-0 z-40 border-b border-amber-400/18 bg-[#071410]/94 backdrop-blur-md">
-        <div className="max-w-[1800px] mx-auto px-3 sm:px-5 h-[56px] flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 h-[56px] border-b border-amber-400/20 bg-[#071410]/95 backdrop-blur-md">
+        <div className="max-w-[1800px] mx-auto px-3 sm:px-5 h-full flex items-center justify-between gap-2">
           {/* Left: Drawer Toggle (< lg) + Brand */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/75 hover:bg-emerald-900/80 px-2.5 py-1.5 text-xs font-bold text-amber-200 transition-colors cursor-pointer shrink-0"
+              className="lg:hidden inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/75 hover:bg-emerald-900/80 active:scale-[0.98] px-2.5 py-1.5 text-xs font-bold text-amber-200 transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <LayoutGrid className="w-4 h-4 text-amber-300" />
               <span>Games</span>
-              <span className="hidden sm:inline rounded-full bg-amber-400/20 px-1.5 text-[10px] tabular-nums">
+              <span className="hidden sm:inline rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] leading-none tabular-nums">
                 {VARIATIONS.length}
               </span>
             </button>
@@ -423,7 +425,7 @@ export default function App() {
                     पत्तेबाज़
                   </span>
                 </h1>
-                <p className="hidden sm:block text-[10px] text-emerald-200/60 leading-none mt-0.5">
+                <p className="hidden sm:block text-[10px] text-emerald-200/70 leading-none mt-0.5">
                   Teen Patti &amp; Flash
                 </p>
               </div>
@@ -435,22 +437,18 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="hidden md:inline-flex lg:pointer-events-none items-center gap-1.5 rounded-full bg-emerald-950/75 border border-amber-400/25 px-3 py-1 text-xs font-semibold text-amber-100 min-w-0 max-w-[380px] xl:max-w-[500px]"
+              className="hidden md:inline-flex lg:pointer-events-none items-center gap-2 rounded-full bg-emerald-950/75 border border-amber-400/25 px-3 py-1 text-xs font-semibold text-amber-100 min-w-0 max-w-[360px] xl:max-w-[440px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <span className="text-sm leading-none shrink-0" aria-hidden="true">
                 {activeVariation.icon}
               </span>
-              <span className="shrink-0 font-bold text-amber-100">{activeVariation.name}</span>
+              <span className="font-bold text-amber-100 truncate">{activeVariation.name}</span>
               <span
-                className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[9.5px] font-bold ${
+                className={`shrink-0 rounded-full border px-2 py-0.5 text-[9.5px] leading-none font-bold ${
                   HEADER_DIFFICULTY_PILL[activeVariation.difficulty]
                 }`}
               >
                 {activeVariation.difficulty}
-              </span>
-              <span className="hidden xl:inline text-amber-300/50 shrink-0">·</span>
-              <span className="hidden xl:inline text-emerald-200/75 text-[11px] truncate">
-                {activeVariation.subtitle}
               </span>
             </button>
           )}
@@ -463,7 +461,7 @@ export default function App() {
               onClick={() => setDesktopRulesOpen((prev) => !prev)}
               aria-pressed={desktopRulesOpen}
               title={desktopRulesOpen ? 'Hide Rules panel' : 'Show Rules panel'}
-              className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`hidden xl:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
                 desktopRulesOpen
                   ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-100'
                   : 'border-amber-400/25 bg-black/30 text-amber-200 hover:bg-amber-400/12'
@@ -481,7 +479,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setTabletRulesOpen(true)}
-              className="hidden md:inline-flex xl:hidden items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-bold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+              className="hidden md:inline-flex xl:hidden items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] px-3 py-1.5 text-xs font-bold text-emerald-100 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <BookOpen className="w-3.5 h-3.5 text-emerald-300" />
               <span>Rules</span>
@@ -491,7 +489,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowHandRankings(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-gradient-to-b from-amber-400/18 to-amber-500/8 hover:from-amber-400/28 hover:to-amber-500/15 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-200 shadow-[0_2px_10px_rgba(229,184,92,0.12)] transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-gradient-to-b from-amber-400/18 to-amber-500/8 hover:from-amber-400/28 hover:to-amber-500/15 active:scale-[0.98] px-2.5 sm:px-3 py-1.5 text-xs font-bold text-amber-200 shadow-[0_2px_10px_rgba(229,184,92,0.12)] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <Trophy className="w-3.5 h-3.5 text-amber-300" />
               <span className="hidden sm:inline">Rankings</span>
@@ -540,8 +538,11 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={mobileTab === 'table'}
-                onClick={() => setMobileTab('table')}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                onClick={() => {
+                  setMobileTab('table');
+                  window.scrollTo({ top: 0 });
+                }}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
                   mobileTab === 'table'
                     ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-sm'
                     : 'text-emerald-200/75 hover:text-amber-100'
@@ -553,8 +554,11 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={mobileTab === 'rules'}
-                onClick={() => setMobileTab('rules')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                onClick={() => {
+                  setMobileTab('rules');
+                  window.scrollTo({ top: 0 });
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
                   mobileTab === 'rules'
                     ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-sm'
                     : 'text-emerald-200/75 hover:text-amber-100'
@@ -580,15 +584,15 @@ export default function App() {
 
         <main className="flex-1 min-w-0 px-3 py-2.5 sm:px-4 sm:py-3 space-y-2.5">
           {!activeVariation || !displayedDeal ? (
-            <div className="rounded-3xl border border-amber-400/25 bg-[#0a1d17]/90 p-10 text-center max-w-xl mx-auto my-12 shadow-2xl">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 mb-4">
-                <Sparkles className="w-7 h-7" />
+            <div className="rounded-2xl border border-amber-400/25 bg-[#0a1d17]/90 p-8 text-center max-w-md mx-auto my-12 shadow-2xl">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 mb-3 animate-pulse">
+                <Sparkles className="w-6 h-6" />
               </div>
-              <h2 className="font-display text-xl font-bold text-amber-100">
-                Preparing the Royal Felt Table
+              <h2 className="font-display text-base font-bold text-amber-100">
+                Shuffling Deck
               </h2>
-              <p className="mt-2 text-sm text-emerald-100/75 leading-relaxed">
-                Shuffling all {VARIATIONS.length} Flash variations and dealing engine.
+              <p className="mt-1 text-xs text-emerald-200/75">
+                Loading {VARIATIONS.length} variations…
               </p>
             </div>
           ) : (
@@ -692,7 +696,7 @@ export default function App() {
         {activeVariation && desktopRulesOpen && (
           <aside
             aria-label="Active Game Rules and Example"
-            className="hidden xl:block w-[292px] 2xl:w-[330px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
+            className="hidden xl:block w-[292px] 2xl:w-[330px] shrink-0 sticky top-[56px] h-[calc(100dvh-56px)]"
           >
             <VariationGuide
               variation={activeVariation}

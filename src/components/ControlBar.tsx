@@ -63,7 +63,7 @@ export function ControlBar({
                 <Users className="w-3 h-3 text-amber-300 shrink-0" />
                 <span className="truncate">Players</span>
               </label>
-              <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.2 text-[11px] font-bold text-amber-200 tabular-nums shrink-0">
+              <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.5 text-[11px] leading-none font-bold text-amber-200 tabular-nums shrink-0">
                 {playerCount}
               </span>
             </div>
@@ -92,7 +92,7 @@ export function ControlBar({
               </label>
 
               <div className="flex items-center gap-1 shrink-0">
-                <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.2 text-[11px] font-bold text-amber-200 tabular-nums">
+                <span className="rounded-full bg-amber-400/15 border border-amber-300/35 px-2 py-0.5 text-[11px] leading-none font-bold text-amber-200 tabular-nums">
                   {cardsPerPlayer}
                 </span>
                 {isCustomCardCount && (
@@ -100,7 +100,7 @@ export function ControlBar({
                     type="button"
                     onClick={() => onCardsPerPlayerChange(variation.defaultCardsPerPlayer)}
                     title={`Reset to default ${variation.defaultCardsPerPlayer} cards`}
-                    className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 px-1.5 py-0.2 text-[9.5px] font-semibold text-emerald-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 px-1.5 py-0.5 text-[9.5px] leading-none font-semibold text-emerald-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
                     <span>{variation.defaultCardsPerPlayer}</span>
@@ -126,13 +126,13 @@ export function ControlBar({
                     ? 'Double deck (104 cards) active'
                     : 'Standard 52-card deck'
                 }
-                className={`hidden sm:inline-flex shrink-0 items-center rounded px-1.5 py-0.2 text-[9.5px] font-semibold tabular-nums border ${
+                className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[9.5px] leading-none font-semibold tabular-nums border ${
                   deckInfo.usesDoubleDeck
                     ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
-                    : 'bg-emerald-950/70 border-emerald-500/25 text-emerald-200/75'
+                    : 'bg-emerald-950/70 border-emerald-500/25 text-emerald-200/80'
                 }`}
               >
-                {deckInfo.usesDoubleDeck ? '2x Deck' : `${deckInfo.neededCards}/52`}
+                {deckInfo.usesDoubleDeck ? '2x' : `${deckInfo.neededCards}/52`}
               </span>
             </div>
           </div>
@@ -143,7 +143,7 @@ export function ControlBar({
           <button
             type="button"
             onClick={onDealNewHand}
-            className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] via-[#e5b85c] to-[#c28e2e] hover:from-[#fff0bf] hover:via-[#f0c66c] hover:to-[#d19a34] active:scale-[0.98] px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1c1002] shadow-[0_5px_18px_rgba(229,184,92,0.32),inset_0_1px_0_rgba(255,255,255,0.65)] transition-all cursor-pointer whitespace-nowrap"
+            className="flex-1 lg:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#fae09b] via-[#e5b85c] to-[#c28e2e] hover:from-[#fff0bf] hover:via-[#f0c66c] hover:to-[#d19a34] active:scale-[0.98] px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1c1002] shadow-[0_5px_18px_rgba(229,184,92,0.32),inset_0_1px_0_rgba(255,255,255,0.65)] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
           >
             <Shuffle className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
             <span className="sm:hidden">Deal</span>
@@ -158,7 +158,7 @@ export function ControlBar({
                 ? 'Exit live Demo'
                 : 'Watch a step-by-step live Demo'
             }
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
               isDemoMode
                 ? 'border-emerald-300/65 bg-emerald-500/25 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
                 : 'border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/22 hover:border-emerald-300/55 text-emerald-200'
@@ -181,7 +181,7 @@ export function ControlBar({
             type="button"
             onClick={onToggleRevealAll}
             title={allRevealed ? 'Flip all cards face down' : 'Reveal every player’s cards'}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/70 hover:bg-emerald-900/80 hover:border-amber-300/45 px-3 py-2.5 text-xs font-semibold text-amber-100 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/25 bg-emerald-950/70 hover:bg-emerald-900/80 hover:border-amber-300/45 active:scale-[0.98] px-3 py-2.5 text-xs font-semibold text-amber-100 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             {allRevealed ? (
               <>
@@ -201,7 +201,7 @@ export function ControlBar({
             onClick={onToggleSound}
             aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
             title={soundEnabled ? 'Sound On' : 'Sound Off'}
-            className={`inline-flex items-center justify-center rounded-xl border px-2.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center rounded-xl border px-2.5 py-2.5 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
               soundEnabled
                 ? 'border-amber-400/30 bg-amber-400/12 text-amber-200 hover:bg-amber-400/20'
                 : 'border-white/10 bg-black/30 text-slate-400 hover:text-slate-200'

@@ -91,7 +91,7 @@ export function HandRankingsModal({
               type="button"
               onClick={onClose}
               aria-label="Close Hand Rankings"
-              className="rounded-xl p-2 text-emerald-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              className="rounded-xl p-2 text-emerald-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <X className="w-5 h-5" />
             </button>
@@ -165,8 +165,9 @@ export function HandRankingsModal({
           className="overflow-y-auto lounge-scroll px-3.5 py-3 sm:px-5 sm:py-4 space-y-2"
         >
           {activeItems.length === 0 ? (
-            <div className="py-10 text-center text-sm text-emerald-200/70">
-              Loading rankings...
+            <div className="py-10 text-center flex flex-col items-center gap-2 text-xs text-emerald-200/75">
+              <Crown className="w-5 h-5 text-amber-300/60" />
+              <span>No rankings available</span>
             </div>
           ) : (
             activeItems.map((item) => {

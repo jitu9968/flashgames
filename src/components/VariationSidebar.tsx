@@ -15,6 +15,7 @@ const DIFFICULTY_TABS: {
   label: string;
   activeClass: string;
   dotClass?: string;
+  fullWidth?: boolean;
 }[] = [
   {
     id: 'all',
@@ -43,6 +44,14 @@ const DIFFICULTY_TABS: {
       'bg-rose-500/22 border-rose-400/65 text-rose-100 shadow-[0_0_10px_rgba(244,63,94,0.22)]',
     dotClass: 'bg-rose-400',
   },
+  {
+    id: 'Super Complex',
+    label: 'Super Complex · Seasoned',
+    activeClass:
+      'bg-fuchsia-500/25 border-fuchsia-400/70 text-fuchsia-100 shadow-[0_0_12px_rgba(217,70,239,0.28)]',
+    dotClass: 'bg-fuchsia-400',
+    fullWidth: true,
+  },
 ];
 
 const STYLE_CHIPS: { id: VariationCategory; label: string }[] = [
@@ -53,7 +62,7 @@ const STYLE_CHIPS: { id: VariationCategory; label: string }[] = [
   { id: 'classic', label: 'Classic' },
 ];
 
-const DIFFICULTY_ORDER: DifficultyLevel[] = ['Beginner', 'Medium', 'Complex'];
+const DIFFICULTY_ORDER: DifficultyLevel[] = ['Beginner', 'Medium', 'Complex', 'Super Complex'];
 
 const DIFFICULTY_SECTION_META: Record<
   DifficultyLevel,
@@ -74,6 +83,20 @@ const DIFFICULTY_SECTION_META: Record<
     dotClass: 'bg-rose-400',
     headerBorder: 'border-rose-400/20',
   },
+  'Super Complex': {
+    title: 'Super Complex · Seasoned',
+    dotClass: 'bg-fuchsia-400',
+    headerBorder: 'border-fuchsia-400/25',
+  },
+};
+
+const BOARD_LAYOUT_BADGE: Record<NonNullable<VariationDefinition['boardLayout']>, string> = {
+  row: 'Board',
+  cross: '+ Cross',
+  'x-cross': 'X-Cross',
+  'dual-row': '2 Tracks',
+  pyramid: 'Pyramid',
+  'grid-3x3': '3×3 Grid',
 };
 
 const CATEGORY_LABELS: Record<VariationCategory, string> = {
@@ -151,7 +174,7 @@ export function VariationSidebar({
               type="button"
               onClick={handleRandomGame}
               title="Pick a random game from the current filter"
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-400/10 hover:bg-amber-400/20 px-2 py-1 text-[10px] font-bold text-amber-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-400/10 hover:bg-amber-400/20 active:scale-[0.98] px-2 py-1 text-[10px] font-bold text-amber-200 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <Dices className="w-3 h-3" />
               <span>Random</span>
@@ -161,7 +184,7 @@ export function VariationSidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close games menu"
-              className="lg:hidden rounded-lg p-1 text-emerald-200/70 hover:text-amber-200 hover:bg-white/5 cursor-pointer"
+              className="lg:hidden rounded-lg p-1.5 text-emerald-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <X className="w-4 h-4" />
             </button>
@@ -170,21 +193,21 @@ export function VariationSidebar({
 
         {/* Live Search Box */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-emerald-200/50 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-emerald-200/60 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Hukam, Omaha, 21..."
             aria-label="Search variations"
-            className="w-full rounded-xl bg-black/35 border border-emerald-400/20 focus:border-amber-300/60 focus:outline-none pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder:text-emerald-200/40 transition-colors"
+            className="w-full rounded-xl bg-black/35 border border-emerald-400/20 focus:border-amber-300/65 focus:ring-2 focus:ring-amber-300/25 focus:outline-none pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder:text-emerald-200/50 transition-all"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-emerald-200/50 hover:text-amber-200 cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-emerald-200/60 hover:text-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -211,10 +234,14 @@ export function VariationSidebar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setDifficultyFilter(tab.id)}
-                className={`inline-flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer border ${
+                className={`inline-flex items-center justify-between gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
+                  tab.fullWidth ? 'col-span-2' : ''
+                } ${
                   active
                     ? tab.activeClass
-                    : 'bg-white/[0.03] border-white/10 text-emerald-100/70 hover:text-emerald-100 hover:border-emerald-300/30'
+                    : tab.fullWidth
+                      ? 'bg-fuchsia-500/[0.06] border-fuchsia-400/25 text-fuchsia-100/85 hover:text-fuchsia-100 hover:border-fuchsia-400/50'
+                      : 'bg-white/[0.03] border-white/10 text-emerald-100/75 hover:text-emerald-100 hover:border-emerald-300/30'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5 truncate">
@@ -229,8 +256,8 @@ export function VariationSidebar({
           })}
         </div>
 
-        {/* Secondary Compact Style Toggle Chips (click again to clear) */}
-        <div className="flex items-center flex-wrap gap-1 mt-2">
+        {/* Secondary Compact Style Toggle Chips (single balanced row) */}
+        <div className="flex items-center justify-between gap-1 mt-2">
           {STYLE_CHIPS.map((chip) => {
             const active = styleFilter === chip.id;
             return (
@@ -239,10 +266,10 @@ export function VariationSidebar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStyleFilter(active ? 'all' : chip.id)}
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer border ${
+                className={`flex-auto rounded-md px-1.5 py-1 text-[10px] leading-none font-semibold text-center whitespace-nowrap transition-colors cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
                   active
                     ? 'bg-emerald-500/22 border-emerald-400/55 text-emerald-100'
-                    : 'bg-transparent border-white/10 text-emerald-200/60 hover:text-emerald-100 hover:border-white/25'
+                    : 'bg-transparent border-white/10 text-emerald-200/70 hover:text-emerald-100 hover:border-white/25'
                 }`}
               >
                 {chip.label}
@@ -255,9 +282,12 @@ export function VariationSidebar({
       {/* Scrollable Grouped Variation List */}
       <div className="flex-1 overflow-y-auto lounge-scroll p-2 space-y-3.5">
         {groupedSections.length === 0 ? (
-          <div className="px-3 py-8 text-center">
-            <p className="text-xs text-emerald-200/65">
-              No games match your filters.
+          <div className="px-4 py-10 text-center flex flex-col items-center">
+            <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-emerald-400/20 flex items-center justify-center text-emerald-200/60 mb-2.5">
+              <Search className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-medium text-emerald-100/80">
+              No matching games
             </p>
             <button
               type="button"
@@ -266,7 +296,7 @@ export function VariationSidebar({
                 setDifficultyFilter('all');
                 setStyleFilter('all');
               }}
-              className="mt-2 text-xs font-semibold text-amber-300 hover:underline cursor-pointer"
+              className="mt-2.5 rounded-lg border border-amber-400/35 bg-amber-400/12 hover:bg-amber-400/22 px-3 py-1 text-[11px] font-bold text-amber-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
             >
               Reset filters
             </button>
@@ -302,8 +332,9 @@ export function VariationSidebar({
                       <button
                         key={variation.id}
                         type="button"
+                        aria-current={isActive ? 'true' : undefined}
                         onClick={() => handleSelect(variation.id)}
-                        className={`w-full text-left rounded-xl px-2.5 py-2 transition-all cursor-pointer border ${
+                        className={`w-full text-left rounded-xl px-2.5 py-2 transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 ${
                           isActive
                             ? 'bg-gradient-to-r from-amber-400/18 via-emerald-900/55 to-emerald-950/60 border-amber-300/60 shadow-[0_4px_16px_rgba(229,184,92,0.16)]'
                             : 'bg-white/[0.02] border-transparent hover:bg-emerald-900/30 hover:border-emerald-400/20'
@@ -330,12 +361,12 @@ export function VariationSidebar({
                               >
                                 {variation.name}
                               </span>
-                              <span className="shrink-0 rounded bg-black/35 border border-white/10 px-1 py-0.2 text-[9px] font-bold text-emerald-200/75 tabular-nums">
+                              <span className="shrink-0 rounded bg-black/35 border border-white/10 px-1.5 py-0.5 text-[9px] leading-none font-bold text-emerald-200/80 tabular-nums">
                                 {variation.defaultCardsPerPlayer}c
                               </span>
                             </div>
 
-                            <p className="text-[10.5px] text-emerald-100/60 truncate mt-0.5">
+                            <p className="text-[10.5px] text-emerald-100/70 truncate mt-0.5">
                               {variation.subtitle}
                             </p>
 
@@ -346,8 +377,17 @@ export function VariationSidebar({
                                 </span>
                               )}
                               {variation.communityCardCount > 0 && (
-                                <span className="rounded-full bg-teal-500/15 border border-teal-400/25 px-1.5 text-[9px] font-semibold text-teal-200 leading-4">
-                                  +{variation.communityCardCount} Board
+                                <span
+                                  className={`rounded-full px-1.5 text-[9px] font-semibold leading-4 border ${
+                                    variation.boardLayout && variation.boardLayout !== 'row'
+                                      ? 'bg-fuchsia-500/18 border-fuchsia-400/35 text-fuchsia-200'
+                                      : 'bg-teal-500/15 border-teal-400/25 text-teal-200'
+                                  }`}
+                                >
+                                  +{variation.communityCardCount}{' '}
+                                  {variation.boardLayout && variation.boardLayout !== 'row'
+                                    ? BOARD_LAYOUT_BADGE[variation.boardLayout]
+                                    : 'Board'}
                                 </span>
                               )}
                               {maxSwaps > 0 && (
@@ -375,7 +415,7 @@ export function VariationSidebar({
       {/* Desktop Permanent Left Sidebar (lg+) */}
       <aside
         aria-label="Game Variations Explorer"
-        className="hidden lg:block w-[252px] 2xl:w-[276px] shrink-0 sticky top-[56px] h-[calc(100vh-56px)]"
+        className="hidden lg:block w-[252px] 2xl:w-[276px] shrink-0 sticky top-[56px] h-[calc(100dvh-56px)]"
       >
         {sidebarBody}
       </aside>

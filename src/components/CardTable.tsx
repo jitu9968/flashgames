@@ -1,5 +1,12 @@
-import { Crown, Eye, RefreshCw, Sparkles, Wand2 } from 'lucide-react';
-import { formatRank, formatSuitSymbol, getNeighborRanks } from '../engine';
+import { Crown, Eye, RefreshCw, Skull, Sparkles, Wand2 } from 'lucide-react';
+import {
+  formatRank,
+  formatSuitSymbol,
+  getBoardDynamicHukamSuit,
+  getBoardDynamicWildRanks,
+  getNeighborRanks,
+  getPoisonRank,
+} from '../engine';
 import type { DealResult, PlayerState, Rank, WildSubstitution } from '../engine';
 import { PlayingCard } from './PlayingCard';
 import type { CardHighlightState, CardSize } from './PlayingCard';
@@ -49,28 +56,28 @@ const SEAT_LAYOUTS: Record<number, SeatCoords[]> = {
   6: [
     { x: 50, y: 84 },
     { x: 13, y: 65 },
-    { x: 16, y: 24 },
-    { x: 50, y: 13 },
-    { x: 84, y: 24 },
+    { x: 16, y: 26 },
+    { x: 50, y: 16 },
+    { x: 84, y: 26 },
     { x: 87, y: 65 },
   ],
   7: [
     { x: 50, y: 85 },
     { x: 15, y: 70 },
-    { x: 13, y: 32 },
-    { x: 34, y: 13 },
-    { x: 66, y: 13 },
-    { x: 87, y: 32 },
+    { x: 13, y: 33 },
+    { x: 34, y: 16 },
+    { x: 66, y: 16 },
+    { x: 87, y: 33 },
     { x: 85, y: 70 },
   ],
   8: [
     { x: 50, y: 85 },
     { x: 16, y: 75 },
-    { x: 11.5, y: 46 },
-    { x: 22, y: 15 },
-    { x: 50, y: 12 },
-    { x: 78, y: 15 },
-    { x: 88.5, y: 46 },
+    { x: 11.5, y: 47 },
+    { x: 22, y: 17 },
+    { x: 50, y: 15 },
+    { x: 78, y: 17 },
+    { x: 88.5, y: 47 },
     { x: 84, y: 75 },
   ],
 };
@@ -156,6 +163,7 @@ function PlayerSeat({
     player.evaluation.bestCardIds.length < totalPool;
 
   const bestSet = new Set(player.evaluation.bestCardIds);
+  const poisonSet = new Set(player.evaluation.poisonedCardIds ?? []);
   const wildMap = new Map<string, WildSubstitution>();
   for (const ws of player.evaluation.wildSubstitutions) {
     wildMap.set(ws.originalCardId, ws);
@@ -181,7 +189,10 @@ function PlayerSeat({
 
   const ribbonText = getWinnerRibbonText(player, deal.winnerIds.length);
   const midIdx = (player.cards.length - 1) / 2;
-  const hasWildcards = player.revealed && player.evaluation.wildSubstitutions.length > 0;
+  const hasWildcards =
+    player.revealed &&
+    (player.evaluation.wildSubstitutions.length > 0 ||
+      player.cards.some((c) => poisonSet.has(c.id)));
 
   return (
     <div
@@ -212,7 +223,7 @@ function PlayerSeat({
       {/* Fanned Cards Row */}
       <div
         className={`flex items-end justify-center pb-1 ${
-          hasWildcards ? 'pt-3.5' : 'pt-2'
+          hasWildcards ? 'pt-4' : 'pt-2'
         } ${!player.revealed ? 'cursor-pointer' : ''}`}
         onClick={!player.revealed ? () => onToggleReveal(player.id) : undefined}
       >
@@ -228,8 +239,12 @@ function PlayerSeat({
           const cardSpacingClass =
             idx === 0
               ? ''
-              : hasWildcards && player.cards.length <= 3
-                ? 'ml-1'
+              : hasWildcards
+                ? player.cards.length <= 3
+                  ? 'ml-1.5'
+                  : player.cards.length <= 5
+                    ? '-ml-1'
+                    : '-ml-2.5'
                 : sizing.overlapClass;
 
           return (
@@ -246,6 +261,7 @@ function PlayerSeat({
                 faceUp={player.revealed}
                 size={sizing.size}
                 wildSubstitution={wildSub}
+                isPoisoned={poisonSet.has(card.id)}
                 highlightState={highlightState}
                 canSwap={canSwapCards}
                 animateDeal
@@ -270,7 +286,7 @@ function PlayerSeat({
         type="button"
         onClick={() => onToggleReveal(player.id)}
         title={player.revealed ? 'Click to hide cards' : 'Click to peek at cards'}
-        className={`group flex flex-col items-center rounded-xl px-2.5 py-1.5 backdrop-blur-md transition-all cursor-pointer border ${
+        className={`group flex flex-col items-center rounded-xl px-2.5 py-1.5 backdrop-blur-md transition-all cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/75 ${
           showWinnerCrown
             ? 'bg-gradient-to-b from-amber-950/90 to-[#14291f]/95 border-amber-300/75 winner-seat-glow'
             : isSpotlight
@@ -296,12 +312,12 @@ function PlayerSeat({
             {player.name}
           </span>
           {player.isHuman && player.name.trim().toLowerCase() !== 'you' && (
-            <span className="rounded bg-amber-400/20 border border-amber-300/40 px-1 py-0.2 text-[9px] font-extrabold uppercase tracking-wider text-amber-200">
+            <span className="rounded bg-amber-400/20 border border-amber-300/40 px-1 py-0.5 text-[9px] leading-none font-extrabold uppercase tracking-wider text-amber-200">
               You
             </span>
           )}
           {usedSwaps > 0 && (
-            <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1 text-[9px] font-semibold text-emerald-200">
+            <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 text-[9px] leading-none font-semibold text-emerald-200">
               {maxSwaps > 1 ? `Swapped ${usedSwaps}/${maxSwaps}` : 'Swapped'}
             </span>
           )}
@@ -309,13 +325,20 @@ function PlayerSeat({
 
         {/* Hand Rank / Hidden Cue */}
         {player.revealed ? (
-          <span
-            className={`mt-0.5 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap max-w-[175px] truncate ${
-              showWinnerCrown ? 'text-amber-300' : 'text-emerald-300/90'
-            }`}
-          >
-            {player.evaluation.shortLabel || player.evaluation.categoryLabel}
-          </span>
+          <div className="mt-0.5 flex items-center justify-center gap-1 max-w-[205px]">
+            <span
+              className={`text-[10px] font-bold uppercase tracking-wide whitespace-nowrap truncate ${
+                showWinnerCrown ? 'text-amber-300' : 'text-emerald-300/90'
+              }`}
+            >
+              {player.evaluation.shortLabel || player.evaluation.categoryLabel}
+            </span>
+            {player.evaluation.chosenBoardLineLabel && (
+              <span className="shrink-0 rounded bg-fuchsia-500/22 border border-fuchsia-400/40 px-1 text-[8.5px] font-bold text-fuchsia-200 whitespace-nowrap">
+                {player.evaluation.chosenBoardLineLabel}
+              </span>
+            )}
+          </div>
         ) : (
           <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-200/75 group-hover:text-amber-200">
             <Eye className="w-2.5 h-2.5" />
@@ -360,6 +383,18 @@ export function CardTable({
     deal.communityCards.length > 0 ||
     deal.variation.hasDealerWildRank;
 
+  const boardLayout = deal.variation.boardLayout ?? 'row';
+  const isTallStructuredBoard =
+    boardLayout === 'cross' ||
+    boardLayout === 'x-cross' ||
+    boardLayout === 'pyramid' ||
+    boardLayout === 'grid-3x3' ||
+    (boardLayout === 'dual-row' && deal.variation.hasDealerWildRank);
+
+  const poisonRank = getPoisonRank(deal.openJokerCard, deal.variation);
+  const dynamicBoardWildRanks = getBoardDynamicWildRanks(deal.communityCards, deal.variation);
+  const dynamicBoardHukam = getBoardDynamicHukamSuit(deal.communityCards, deal.variation);
+
   const centerFeltContent = (
     <div className="flex flex-col items-center justify-center gap-2.5 px-3 py-2">
       {/* Subtle table emblem watermark when nothing else is in center */}
@@ -384,7 +419,7 @@ export function CardTable({
           type="button"
           onClick={onDealNewHand}
           title="Click deck to deal a fresh hand"
-          className="group relative flex flex-col items-center cursor-pointer focus-visible:outline-none"
+          className="group relative flex flex-col items-center cursor-pointer rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/75"
         >
           <div className="relative w-[52px] h-[74px] transition-transform duration-200 group-hover:-translate-y-1 group-active:scale-95">
             {/* 3D Stack layers */}
@@ -403,14 +438,17 @@ export function CardTable({
           </span>
         </button>
 
-        {/* Conditional Open Joker Spotlight */}
+        {/* Conditional Open Joker / Poison Card Spotlight */}
         {deal.openJokerCard && (() => {
           const oj = deal.openJokerCard;
           const mode = deal.variation.openJokerMode ?? 'rank';
+          const isPoisonMode = mode === 'poison-rank';
           let badgeText = `Open Joker · All ${formatRank(oj.rank)}s Wild!`;
           if (oj.rank !== 0) {
             const [lo, hi] = getNeighborRanks(oj.rank as Rank);
-            if (mode === 'suit') {
+            if (isPoisonMode) {
+              badgeText = `Zeher Poison · All ${formatRank(oj.rank)}s DEAD!`;
+            } else if (mode === 'suit') {
               badgeText = `Rang Wild · All ${formatSuitSymbol(oj.suit)} Cards Wild!`;
             } else if (mode === 'hukam-only') {
               badgeText = `Pure Hukam · ${formatSuitSymbol(oj.suit)} Trump Suit (No Wilds)`;
@@ -441,48 +479,115 @@ export function CardTable({
 
           return (
             <div className="flex flex-col items-center">
-              <div className="relative rounded-xl p-1 bg-gradient-to-b from-amber-400/25 to-amber-500/5 border border-amber-300/45 shadow-[0_0_24px_rgba(245,184,92,0.25)]">
+              <div
+                className={`relative rounded-xl p-1 border ${
+                  isPoisonMode
+                    ? 'bg-gradient-to-b from-rose-500/30 to-red-900/15 border-rose-400/60 shadow-[0_0_24px_rgba(225,29,72,0.35)]'
+                    : 'bg-gradient-to-b from-amber-400/25 to-amber-500/5 border-amber-300/45 shadow-[0_0_24px_rgba(245,184,92,0.25)]'
+                }`}
+              >
                 <PlayingCard
                   key={`joker-${dealCounter}-${oj.id}`}
                   card={oj}
                   faceUp={!hideOpenJoker}
-                  size={deal.communityCards.length >= 3 ? 'sm' : 'md'}
+                  size={isTallStructuredBoard ? 'xs' : deal.communityCards.length >= 3 ? 'sm' : 'md'}
+                  isPoisoned={isPoisonMode && !hideOpenJoker}
                   animateDeal
                   dealDelayMs={120}
                 />
               </div>
-              <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/50 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap max-w-[260px] truncate">
-                <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+              <div
+                className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap max-w-[260px] truncate border ${
+                  isPoisonMode
+                    ? 'bg-rose-500/22 border-rose-400/55 text-rose-100'
+                    : 'bg-amber-400/20 border-amber-300/50 text-amber-200'
+                }`}
+              >
+                {isPoisonMode ? (
+                  <Skull className="w-3 h-3 text-rose-300 shrink-0" />
+                ) : (
+                  <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                )}
                 <span className="truncate">
-                  {hideOpenJoker ? 'Center Card · Flipping Next' : badgeText}
+                  {hideOpenJoker
+                    ? isPoisonMode
+                      ? 'Poison Card · Flipping Next'
+                      : 'Center Card · Flipping Next'
+                    : badgeText}
                 </span>
               </div>
             </div>
           );
         })()}
 
-        {/* Conditional Community Cards */}
+        {/* Conditional Community Cards (Row, Cross, X-Cross, Twin Tracks, Pyramid, 3x3 Matrix) */}
         {deal.communityCards.length > 0 && (() => {
           const constraint =
             deal.variation.boardConstraint ??
             (deal.variation.omahaConstraint ? 'exact-2-private-1-board' : 'any');
-          const boardCaption =
+
+          const constraintText =
             constraint === 'exact-2-private-1-board'
-              ? 'Omaha · 2 Private + 1 Board'
+              ? '2 Private + 1 Board'
               : constraint === 'exact-1-private-2-board'
-                ? 'Reverse Omaha · 1 Private + 2 Board'
-                : constraint === 'at-least-1-private'
-                  ? 'Board · Use ≥1 Private'
-                  : 'Community Board';
+                ? '1 Private + 2 Board'
+                : constraint === 'at-least-1-each'
+                  ? '≥1 Private + ≥1 Board'
+                  : constraint === 'at-least-1-private'
+                    ? 'Use ≥1 Private'
+                    : '';
+
+          const layoutTitle =
+            boardLayout === 'cross'
+              ? '+ Cross (1 Axis)'
+              : boardLayout === 'x-cross'
+                ? 'X-Cross (1 Diag)'
+                : boardLayout === 'dual-row'
+                  ? 'Twin Tracks (A or B)'
+                  : boardLayout === 'pyramid'
+                    ? 'Pyramid (1 Path)'
+                    : boardLayout === 'grid-3x3'
+                      ? '3×3 Matrix (1 Line)'
+                      : constraint === 'exact-2-private-1-board'
+                        ? 'Omaha'
+                        : constraint === 'exact-1-private-2-board'
+                          ? 'Reverse Omaha'
+                          : 'Community Board';
+
+          const boardCaption = constraintText ? `${layoutTitle} · ${constraintText}` : layoutTitle;
+
+          let dynamicRulePill: string | null = null;
+          if (!hideCommunityCards && deal.variation.boardWildMode) {
+            const bw = deal.variation.boardWildMode;
+            if (bw === 'center-pivot-hukam' && dynamicBoardWildRanks.length > 0 && dynamicBoardHukam) {
+              dynamicRulePill = `Hub Wild: ${formatRank(dynamicBoardWildRanks[0])}s · Trump ${formatSuitSymbol(dynamicBoardHukam)}`;
+            } else if (bw === 'center-pivot-rank' && dynamicBoardWildRanks.length > 0) {
+              dynamicRulePill = `Center Pivot: All ${formatRank(dynamicBoardWildRanks[0])}s Wild!`;
+            } else if (bw === 'peak-card-wild' && dynamicBoardWildRanks.length > 0 && dynamicBoardHukam) {
+              dynamicRulePill = `Peak Wild: ${formatRank(dynamicBoardWildRanks[0])}s · Trump ${formatSuitSymbol(dynamicBoardHukam)}`;
+            } else if (bw === 'lowest-board-rank' && dynamicBoardWildRanks.length > 0) {
+              dynamicRulePill = `Lowest Board Wild: All ${formatRank(dynamicBoardWildRanks[0])}s Wild!`;
+            } else if (bw === 'highest-board-rank' && dynamicBoardWildRanks.length > 0) {
+              dynamicRulePill = `Highest Board Wild: All ${formatRank(dynamicBoardWildRanks[0])}s Wild!`;
+            } else if (bw === 'board-pair-wild') {
+              dynamicRulePill =
+                dynamicBoardWildRanks.length > 0
+                  ? `Felt Kiss Active: ${dynamicBoardWildRanks.map((r) => `${formatRank(r)}s`).join(' & ')} Wild!`
+                  : 'Felt Kiss: No Board Pair (Natural)';
+            }
+          }
+
           const isBoardWild = (card: DealResult['communityCards'][number]) => {
             if (card.rank === 0 || card.suit === 'joker') return false;
             if (deal.variation.wildSuits?.includes(card.suit)) return true;
             if (deal.variation.wildRanks?.includes(card.rank)) return true;
+            if (dynamicBoardWildRanks.includes(card.rank as Rank)) return true;
+            if (deal.variation.hasDealerWildRank && deal.dealerWildRank === card.rank) return true;
             if (!deal.openJokerCard || deal.openJokerCard.rank === 0) return false;
             const mode = deal.variation.openJokerMode ?? 'rank';
             const ojRank = deal.openJokerCard.rank as Rank;
             if (mode === 'suit') return card.suit === deal.openJokerCard.suit;
-            if (mode === 'hukam-only') return false;
+            if (mode === 'hukam-only' || mode === 'poison-rank') return false;
             if (mode === 'rank' || mode === 'hukam') return card.rank === ojRank;
             if (mode === 'neighbors' || mode === 'hukam-neighbors') {
               const [lo, hi] = getNeighborRanks(ojRank);
@@ -499,46 +604,168 @@ export function CardTable({
             return false;
           };
 
+          const renderBoardCard = (
+            card: DealResult['communityCards'][number],
+            idx: number,
+            cardSize: CardSize,
+            role?: 'pivot' | 'peak'
+          ) => {
+            const usedByWinner = winnerBestIds.has(card.id);
+            const usedByHuman = humanBestIds.has(card.id);
+            const highlighted = !hideCommunityCards && (usedByWinner || usedByHuman);
+            const sharedWild = !hideCommunityCards && !hideOpenJoker && isBoardWild(card);
+            const sharedPoisoned =
+              !hideCommunityCards && !hideOpenJoker && poisonRank !== null && card.rank === poisonRank;
+
+            const wildText =
+              role === 'pivot' ? 'HUB ★' : role === 'peak' ? 'PEAK ★' : 'WILD';
+
+            return (
+              <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
+                <PlayingCard
+                  card={card}
+                  faceUp={!hideCommunityCards}
+                  size={cardSize}
+                  isExampleWild={sharedWild}
+                  customWildBadgeText={sharedWild ? wildText : undefined}
+                  isPoisoned={sharedPoisoned}
+                  highlightState={highlighted ? 'best' : 'normal'}
+                  animateDeal
+                  dealDelayMs={140 + idx * 45}
+                  title={
+                    hideCommunityCards
+                      ? 'Shared board card (face down)'
+                      : sharedPoisoned
+                        ? 'POISONED / DEAD card — banned from play!'
+                        : sharedWild
+                          ? role === 'pivot'
+                            ? 'Center Pivot Wild — shared hub & turns matching ranks Wild!'
+                            : role === 'peak'
+                              ? 'Summit Peak Wild — turns matching ranks Wild & sets Hukam Trump!'
+                              : 'Shared board card is Wild for everyone!'
+                          : usedByWinner && usedByHuman
+                            ? 'Shared card used in both Your hand and the Winning hand!'
+                            : usedByWinner
+                              ? 'Shared card used in the Winning hand'
+                              : usedByHuman
+                                ? 'Shared card used in Your best 3-card hand'
+                                : 'Shared open card placed by dealer'
+                  }
+                />
+              </div>
+            );
+          };
+
+          const cards = deal.communityCards;
+          const isPivotWildMode =
+            deal.variation.boardWildMode === 'center-pivot-rank' ||
+            deal.variation.boardWildMode === 'center-pivot-hukam';
+          const isPeakWildMode = deal.variation.boardWildMode === 'peak-card-wild';
+
           return (
             <div className="flex flex-col items-center">
-              <div className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-black/25 border border-amber-400/25 px-2.5 py-2 pt-3 flex-wrap">
-                {deal.communityCards.map((card, idx) => {
-                  const usedByWinner = winnerBestIds.has(card.id);
-                  const usedByHuman = humanBestIds.has(card.id);
-                  const highlighted = !hideCommunityCards && (usedByWinner || usedByHuman);
-                  const sharedWild = !hideCommunityCards && !hideOpenJoker && isBoardWild(card);
-
-                  return (
-                    <div key={`comm-${dealCounter}-${card.id}`} className="flex flex-col items-center">
-                      <PlayingCard
-                        card={card}
-                        faceUp={!hideCommunityCards}
-                        size={deal.communityCards.length >= 4 ? 'xs' : 'sm'}
-                        isExampleWild={sharedWild}
-                        exampleWildLabel={sharedWild ? 'WILD' : undefined}
-                        highlightState={highlighted ? 'best' : 'normal'}
-                        animateDeal
-                        dealDelayMs={140 + idx * 60}
-                        title={
-                          hideCommunityCards
-                            ? 'Shared board card (face down)'
-                            : sharedWild
-                              ? 'Shared board card is Wild for everyone!'
-                              : usedByWinner && usedByHuman
-                                ? 'Shared card used in both Your hand and the Winning hand!'
-                                : usedByWinner
-                                  ? 'Shared card used in the Winning hand'
-                                  : usedByHuman
-                                    ? 'Shared card used in Your best 3-card hand'
-                                    : 'Shared community card'
-                        }
-                      />
+              {boardLayout === 'cross' && cards.length >= 5 ? (
+                <div className="relative rounded-2xl bg-black/30 border border-fuchsia-400/35 px-3.5 pt-4 pb-2.5 shadow-[0_0_24px_rgba(192,38,211,0.14)]">
+                  {/* Subtle Cross Axis Guides */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1/2 top-4 bottom-3 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-3 right-3 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-amber-300/35 to-transparent"
+                  />
+                  <div className="relative z-10 grid grid-cols-3 gap-x-2 gap-y-4.5 items-center justify-items-center">
+                    <div />
+                    {renderBoardCard(cards[0], 0, 'xxs')}
+                    <div />
+                    {renderBoardCard(cards[1], 1, 'xxs')}
+                    {renderBoardCard(cards[2], 2, 'xxs', isPivotWildMode ? 'pivot' : undefined)}
+                    {renderBoardCard(cards[3], 3, 'xxs')}
+                    <div />
+                    {renderBoardCard(cards[4], 4, 'xxs')}
+                    <div />
+                  </div>
+                </div>
+              ) : boardLayout === 'x-cross' && cards.length >= 5 ? (
+                <div className="relative rounded-2xl bg-black/30 border border-fuchsia-400/35 px-3.5 pt-4 pb-2.5 shadow-[0_0_24px_rgba(192,38,211,0.14)]">
+                  <div className="relative z-10 grid grid-cols-3 gap-x-2 gap-y-4.5 items-center justify-items-center">
+                    {renderBoardCard(cards[0], 0, 'xxs')}
+                    <div />
+                    {renderBoardCard(cards[1], 1, 'xxs')}
+                    <div />
+                    {renderBoardCard(cards[2], 2, 'xxs', isPivotWildMode ? 'pivot' : undefined)}
+                    <div />
+                    {renderBoardCard(cards[3], 3, 'xxs')}
+                    <div />
+                    {renderBoardCard(cards[4], 4, 'xxs')}
+                  </div>
+                </div>
+              ) : boardLayout === 'dual-row' && cards.length >= 6 ? (
+                <div className="flex flex-col gap-3 rounded-2xl bg-black/30 border border-fuchsia-400/35 px-3 pt-4 pb-2.5 shadow-[0_0_24px_rgba(192,38,211,0.14)]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded bg-amber-400/20 border border-amber-300/45 text-[9px] font-black text-amber-200 flex items-center justify-center shrink-0">
+                      A
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {cards.slice(0, 3).map((c, idx) => renderBoardCard(c, idx, 'xs'))}
                     </div>
-                  );
-                })}
-              </div>
-              <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200/85 text-center">
-                {hideCommunityCards ? 'Shared Board · Revealing Next' : boardCaption}
+                  </div>
+                  <div className="h-px bg-gradient-to-r from-transparent via-fuchsia-400/30 to-transparent" />
+                  <div className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded bg-teal-400/20 border border-teal-300/45 text-[9px] font-black text-teal-200 flex items-center justify-center shrink-0">
+                      B
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {cards.slice(3, 6).map((c, idx) => renderBoardCard(c, idx + 3, 'xs'))}
+                    </div>
+                  </div>
+                </div>
+              ) : boardLayout === 'pyramid' && cards.length >= 6 ? (
+                <div className="flex flex-col items-center gap-4 rounded-2xl bg-black/30 border border-fuchsia-400/35 px-3.5 pt-4 pb-2.5 shadow-[0_0_24px_rgba(192,38,211,0.14)]">
+                  <div className="flex items-center justify-center">
+                    {renderBoardCard(cards[0], 0, 'xxs', isPeakWildMode ? 'peak' : undefined)}
+                  </div>
+                  <div className="flex items-center justify-center gap-2.5">
+                    {renderBoardCard(cards[1], 1, 'xxs')}
+                    {renderBoardCard(cards[2], 2, 'xxs')}
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    {renderBoardCard(cards[3], 3, 'xxs')}
+                    {renderBoardCard(cards[4], 4, 'xxs')}
+                    {renderBoardCard(cards[5], 5, 'xxs')}
+                  </div>
+                </div>
+              ) : boardLayout === 'grid-3x3' && cards.length >= 9 ? (
+                <div className="rounded-2xl bg-black/30 border border-fuchsia-400/35 px-3 pt-4 pb-2.5 shadow-[0_0_24px_rgba(192,38,211,0.16)]">
+                  <div className="grid grid-cols-3 gap-x-2 gap-y-4.5 items-center justify-items-center">
+                    {cards.slice(0, 9).map((c, idx) =>
+                      renderBoardCard(
+                        c,
+                        idx,
+                        'xxs',
+                        idx === 4 && isPivotWildMode ? 'pivot' : undefined
+                      )
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2 rounded-xl bg-black/25 border border-amber-400/25 px-3 pt-4 pb-2 flex-wrap">
+                  {cards.map((card, idx) =>
+                    renderBoardCard(card, idx, cards.length >= 4 ? 'xs' : 'sm')
+                  )}
+                </div>
+              )}
+
+              {dynamicRulePill && (
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-fuchsia-500/22 border border-fuchsia-400/50 px-2.5 py-0.5 text-[9.5px] leading-none font-bold text-fuchsia-100 whitespace-nowrap">
+                  <Sparkles className="w-2.5 h-2.5 text-fuchsia-300 shrink-0" />
+                  <span>{dynamicRulePill}</span>
+                </span>
+              )}
+
+              <span className="mt-1 text-[9.5px] font-semibold uppercase tracking-wider text-amber-200/85 text-center">
+                {hideCommunityCards ? 'Dealer Open Board · Revealing Next' : boardCaption}
               </span>
             </div>
           );
@@ -562,7 +789,7 @@ export function CardTable({
                   key={rank}
                   type="button"
                   onClick={() => onSelectDealerWildRank(rank)}
-                  className={`min-w-[26px] h-[26px] px-1.5 rounded-md text-[11px] font-extrabold transition-all cursor-pointer ${
+                  className={`min-w-[26px] h-[26px] px-1.5 rounded-md text-[11px] font-extrabold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/75 ${
                     active
                       ? 'bg-gradient-to-b from-[#fae09b] to-[#d49e3d] text-[#1c1002] shadow-[0_0_12px_rgba(245,208,122,0.75)] scale-105'
                       : 'bg-emerald-950/85 border border-emerald-400/20 text-emerald-100/85 hover:border-amber-300/60 hover:text-amber-200'
@@ -581,7 +808,13 @@ export function CardTable({
   return (
     <div className="w-full">
       {/* DESKTOP / TABLET OVAL CASINO TABLE (md+) */}
-      <div className="hidden md:block relative w-full min-h-[520px] lg:min-h-[530px] xl:min-h-[540px] select-none">
+      <div
+        className={`hidden md:block relative w-full select-none ${
+          isTallStructuredBoard
+            ? 'min-h-[640px] lg:min-h-[655px] xl:min-h-[670px]'
+            : 'min-h-[525px] lg:min-h-[535px] xl:min-h-[545px]'
+        }`}
+      >
         {/* Walnut Outer Rail + Emerald Felt Oval */}
         <div className="absolute inset-x-4 inset-y-9 lg:inset-x-6 lg:inset-y-10 rounded-[200px] casino-walnut-rail p-2.5 lg:p-3">
           {/* Champagne Gold Rim Accent */}
@@ -591,7 +824,7 @@ export function CardTable({
               {/* Inner Stitched Gold Betting Line */}
               <div className="w-full h-full rounded-[166px] casino-felt-inner-line flex items-center justify-center">
                 {/* Center Felt Action Zone */}
-                <div className="relative z-20 max-w-[440px]">{centerFeltContent}</div>
+                <div className="relative z-20 max-w-[500px]">{centerFeltContent}</div>
               </div>
             </div>
           </div>

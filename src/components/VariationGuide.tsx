@@ -13,6 +13,7 @@ const DIFFICULTY_BADGE: Record<DifficultyLevel, string> = {
   Beginner: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/35',
   Medium: 'bg-amber-500/15 text-amber-200 border-amber-400/40',
   Complex: 'bg-rose-500/15 text-rose-200 border-rose-400/40',
+  'Super Complex': 'bg-fuchsia-500/20 text-fuchsia-100 border-fuchsia-400/50',
 };
 
 const CATEGORY_LABEL: Record<VariationDefinition['category'], string> = {
@@ -56,13 +57,13 @@ export function VariationGuide({
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
               <span
-                className={`rounded-full border px-2 py-0.2 text-[10px] font-bold ${
+                className={`rounded-full border px-2 py-0.5 text-[10px] leading-none font-bold ${
                   DIFFICULTY_BADGE[variation.difficulty]
                 }`}
               >
                 {variation.difficulty}
               </span>
-              <span className="rounded-full bg-white/5 border border-white/10 px-2 py-0.2 text-[10px] font-medium text-emerald-200/80">
+              <span className="rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] leading-none font-medium text-emerald-200/85">
                 {CATEGORY_LABEL[variation.category]}
               </span>
             </div>
@@ -75,7 +76,7 @@ export function VariationGuide({
             onClick={onClose}
             aria-label="Close rules panel"
             title="Hide rules panel"
-            className="rounded-lg p-1.5 text-emerald-200/65 hover:text-amber-200 hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            className="rounded-lg p-1.5 text-emerald-200/70 hover:text-amber-200 hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
           >
             <X className="w-4 h-4" />
           </button>
@@ -86,7 +87,7 @@ export function VariationGuide({
       <div
         className={
           compact
-            ? 'flex-1 overflow-y-auto lounge-scroll px-4 py-3.5 space-y-3.5'
+            ? 'flex-1 overflow-y-auto lounge-scroll px-4 py-3 space-y-3'
             : 'pt-4 space-y-4'
         }
       >
@@ -101,7 +102,7 @@ export function VariationGuide({
               <button
                 type="button"
                 onClick={onStartDemo}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-[0.98] border border-emerald-400/45 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
               >
                 <Play className="w-2.5 h-2.5 fill-emerald-200" />
                 <span>Play Demo</span>
@@ -128,14 +129,14 @@ export function VariationGuide({
           <h4 className="text-xs font-bold text-slate-100 mb-2.5">{variation.example.title}</h4>
 
           <div
-            className={`flex items-center justify-center flex-wrap py-2.5 px-2 rounded-lg bg-black/25 border border-emerald-400/15 ${
+            className={`flex items-center justify-center flex-wrap px-2 rounded-lg bg-black/25 border border-emerald-400/15 ${
               variation.example.cards.some((c) => c.isWild)
-                ? 'gap-x-3 gap-y-2.5 pt-3.5'
-                : 'gap-1.5'
+                ? 'gap-x-3.5 gap-y-4 pt-5 pb-2.5'
+                : 'gap-2 py-2.5'
             }`}
           >
             {variation.example.cards.map((spec, idx) => (
-              <div key={idx} className="pt-1.5 relative z-10">
+              <div key={idx} className="relative z-10">
                 <PlayingCard
                   card={spec}
                   faceUp

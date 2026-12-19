@@ -12,9 +12,14 @@ export {
   getNeighborRanks,
   card999Digit,
   cardBaccaratValue,
+  getBoardLines,
+  getBoardPivotCard,
+  getBoardDynamicWildRanks,
+  getBoardDynamicHukamSuit,
+  getPoisonRank,
   evaluatePlayerHand,
 } from './evaluator';
-export type { EvaluationContext } from './evaluator';
+export type { BoardLine, EvaluationContext } from './evaluator';
 export {
   getVariationById,
   getDeckCapacityInfo,

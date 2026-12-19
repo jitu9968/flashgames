@@ -5,6 +5,7 @@ import {
   MORE_COMPLEX_VARIATIONS,
   MORE_MEDIUM_VARIATIONS,
 } from './moreVariations';
+import { SUPER_COMPLEX_VARIATIONS } from './superComplexVariations';
 
 export const HAND_RANK_GUIDE: HandRankGuideItem[] = [
   {
@@ -1482,4 +1483,5 @@ export const VARIATIONS: VariationDefinition[] = [
   ...MORE_MEDIUM_VARIATIONS,
   ...EXTRA_COMPLEX_VARIATIONS,
   ...MORE_COMPLEX_VARIATIONS,
+  ...SUPER_COMPLEX_VARIATIONS,
 ];
